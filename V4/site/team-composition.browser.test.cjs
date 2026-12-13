@@ -1,4 +1,5 @@
 const assert=require('node:assert/strict');
+const {enterKalistar}=require('./equipment-browser-test-helpers.cjs');
 const fs=require('node:fs');
 const path=require('node:path');
 const {createRequire}=require('node:module');
@@ -28,7 +29,7 @@ async function main(){
     const page=await context.newPage();
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
     page.on('response',response=>{if(response.status()>=400)errors.push(response.status()+' '+response.url());});
-    await page.goto((process.env.KALISTAR_URL||(built?'https://kalistar-qa.invalid/Kalistar/jeu/':'http://127.0.0.1:4304/jeu/'))+'#decks');
+    await page.goto((process.env.KALISTAR_URL||(built?'https://kalistar-qa.invalid/Kalistar/jeu/':'http://127.0.0.1:4304/jeu/'))+'#decks');await enterKalistar(page);
     await page.waitForSelector('.kdb-page');await page.waitForTimeout(1800);
     if(process.argv.includes('--before')){
       await page.screenshot({path:path.join(output,'before-desktop.png')});
@@ -109,7 +110,7 @@ async function verify(page,output){
   await page.locator('[data-deck-action=undo]').click();assert.equal((await draft()).equipment.weapon.momo,'little-joys-flute');
   await page.locator('[data-deck-action=save]').click();
   const saved=await draft();
-  await page.reload();await page.waitForSelector('.team-page');assert.deepEqual(await draft(),saved);
+  await page.reload();await enterKalistar(page);await page.waitForSelector('.team-page');assert.deepEqual(await draft(),saved);
   await page.locator('.kdb-heading [data-deck-action=manage]').click();await page.locator('[data-deck-action=duplicate]').click();
   assert.deepEqual((await draft()).formation,saved.formation);assert.deepEqual((await draft()).equipment,saved.equipment);
   const download=page.waitForEvent('download');await page.locator('[data-action=export-deck]').click();
@@ -122,7 +123,7 @@ async function verify(page,output){
   const preview=page.frameLocator('#phone-preview-frame');await preview.locator('.team-page').waitFor();
   assert.deepEqual(await preview.locator('body').evaluate(()=>[innerWidth,innerHeight]),[412,1007]);
   await page.screenshot({path:path.join(output,'razr-preview.png')});
-  const normal=new URL(page.url());normal.searchParams.delete('phone');await page.goto(normal.href);await page.waitForSelector('.team-page');
+  const normal=new URL(page.url());normal.searchParams.delete('phone');await page.goto(normal.href);await enterKalistar(page);await page.waitForSelector('.team-page');
   const sizes=[[320,800],[360,800],[390,844],[412,1007],[430,932],[844,390],[1440,900],[1920,1080]];
   for(const [width,height] of sizes){
     await page.setViewportSize({width,height});
@@ -188,7 +189,9 @@ async function verify(page,output){
   assert.equal(await page.locator('.eq-overlay.is-active,.eq-overlay[data-slot=relic],.eq-overlay .eq-tab').count(),0,'inactive direct equipment stays fixed without bonus plates or active relics');
   assert.ok((await page.locator('.eq-overlay .eq-orbit').evaluateAll(ns=>ns.map(n=>getComputedStyle(n).animationName))).every(name=>name==='none'));
   await page.locator('.slot-card[data-side="'+started.turn+'"][data-slot="0"]').click();await page.locator('.slot-card[data-side="'+(1-started.turn)+'"][data-slot="1"]').click();
-  assert.match(await page.locator('[data-bonus=captainAttack]').textContent(),/10/);assert.match(await page.locator('[data-bonus=captainDefense]').textContent(),/10/);
+  await page.locator('.duel-glance [data-action=duel-details]').click();
+  assert.match(await page.locator('#mobile-dialog [data-bonus=captainAttack]').textContent(),/10/);assert.match(await page.locator('#mobile-dialog [data-bonus=captainDefense]').textContent(),/10/);
+  await page.locator('#mobile-dialog [data-action=close]').click();
   await page.locator('[data-action=lock]').click();await page.locator('[data-action=roll]').click();
   await page.waitForFunction(()=>['kalistel','defense'].includes(JSON.parse(localStorage.getItem('kalistar.v4.game')).phase));
   if((await game()).phase==='kalistel')await page.locator('[data-action=accept-attack]').click();
@@ -205,7 +208,7 @@ async function verify(page,output){
     await page.screenshot({path:path.join(output,'arena-captain-'+label+'.png')});
   }
   await page.setViewportSize({width:412,height:1007});
-  await page.reload();await page.waitForSelector('.battlefield');assert.deepEqual(await game(),result);
+  await page.reload();await enterKalistar(page);await page.waitForSelector('.battlefield');assert.deepEqual(await game(),result);
   // Continue through real engine commands and ownership-backed saves, with periodic restoration.
   const final=await page.evaluate(async()=>{
     const E=KalistarEngine.createEngine(KALISTAR_DATA),db=KALISTAR_DB;let s=JSON.parse(localStorage.getItem('kalistar.v4.game')),replacement=false,capDeath=false;
@@ -219,7 +222,7 @@ async function verify(page,output){
     await db.saveGame(s);localStorage.setItem('kalistar.v4.game',JSON.stringify(s));return {phase:s.phase,replacement,capDeath};
   });
   assert.equal(final.phase,'over');assert(final.replacement);assert(final.capDeath);
-  await page.reload();await page.waitForSelector('.arena-finale');
+  await page.reload();await enterKalistar(page);await page.waitForSelector('.arena-finale');
   assert.equal((await game()).phase,'over');await page.screenshot({path:path.join(output,'completed-phone.png')});
   fs.writeFileSync(path.join(output,'results.json'),JSON.stringify({sizes,team:saved,scenario:final,checks:['UI recruitment','captain changes','drag','undo/redo','equipment','reload','duplicate','JSON roundtrip','mobile sheets','real duel','captain formula','replacement','completed match']},null,2));
 }

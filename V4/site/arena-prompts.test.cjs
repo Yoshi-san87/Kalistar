@@ -2,7 +2,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const app=fs.readFileSync(path.join(__dirname,'app.js'),'utf8'),css=fs.readFileSync(path.join(__dirname,'arena-prompts.css'),'utf8');
 const code=app.slice(app.indexOf('function arenaCardPrompt('),app.indexOf('function board('));
-function fixture(){const c=vm.createContext({game:{phase:'choose',turn:0,mode:'local'},ui:{attacker:null,target:null},rolling:false,presentationOpening:false,E:{equipmentChoice:()=>null}});vm.runInContext(code,c);return c;}
+function fixture(){const c=vm.createContext({game:{phase:'choose',turn:0,mode:'local'},ui:{attacker:null,target:null},rolling:false,presentationOpening:false,E:{equipmentChoice:()=>null},KalistarDuelDecisions:require('./duel-decisions.js'),KalistarUltimateUI:require('./ultimate-ui.js'),KalistarWeaponCards:{effectIcon:()=> 'sparkles'},asset:(group,id)=>group+'/'+id});vm.runInContext(code,c);return c;}
 test('both teams invite selection, then only the missing choice breathes',()=>{
   for(const turn of [0,1]){const c=fixture();c.game.turn=turn;const before=JSON.stringify(c.game);
     assert.equal(c.arenaCardPrompt(turn,{}),'attacker');assert.equal(c.arenaCardPrompt(1-turn,{}),'target');
@@ -29,6 +29,16 @@ test('a pending ultimate suppresses normal selection and deployment prompts',()=
     assert.equal(c.arenaCardPrompt(0,{}, {compatible:true}),'');
     assert.equal(c.arenaCardPrompt(1,{}, {beneficiary:true}),'support');
   }
+});
+test('support presentation follows the real source and eligibility without altering skills or saved state',()=>{
+  const c=fixture(),s={phase:'physical',mode:'local',turn:1,duel:{side:1,attacker:'1-3'},players:[{board:[{uid:'0-0'}]},{board:[null,{uid:'1-3'},{uid:'1-4',physical:60}]}]};
+  const before=JSON.stringify(s),offer=c.supportDecision(s,null);
+  assert.equal(offer.source,'1-3');assert.equal(Array.from(offer.targets).join(','),'1-3,1-4','already charged is still legal');
+  assert(offer.art.includes('effets/buff_atk'));assert.equal(JSON.stringify(s),before);
+  assert.equal(c.supportDecision({...s,mode:'ai'},null),null,'no prompts for the AI');
+  const gift={type:'ultimate',mode:'target',sourceUid:'1-3',targets:['0-0'],weapon:{}};
+  assert.equal(c.supportDecision(s,gift).targets.join(','),'0-0','hostile effects use their own engine targets');
+  assert.equal(c.supportDecision(s,{...gift,mode:'parity'}),null,'an option is not a card choice');
 });
 test('cues use existing geometry, composited motion, modal/busy guards and Reduced Motion',()=>{
   assert(app.includes('data-arena-prompt="${prompt}"'));assert(app.includes('class="arena-action-cue" aria-hidden="true"'));

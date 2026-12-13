@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
 const {createEngine}=require('./engine.js'),{createPublishedScenarios}=require('./fixtures/relic-ultimates.cjs');
-const {openEquipment}=require('./equipment-browser-test-helpers.cjs');
+const {openEquipment,enterKalistar}=require('./equipment-browser-test-helpers.cjs');
 const modules=process.env.KALISTAR_NODE_MODULES||path.join(process.env.USERPROFILE,'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules');
 const {chromium}=createRequire(path.join(modules,'__relic_qa__.cjs'))('playwright');
 const dist=path.resolve(process.env.KALISTAR_DIST||path.join(__dirname,'../deploy/dist'));
@@ -21,7 +21,7 @@ async function bind(p,s){
     const bound=state.collection?state:KALISTAR_DB.registry.bindGame(KALISTAR_ACTIVE_USER,state);
     await KALISTAR_DB.idle();await KALISTAR_DB.saveGame(bound);localStorage.setItem('kalistar.v4.game',JSON.stringify(bound));
   },s);
-  await p.goto(base+'/jeu/?relic-qa='+ ++serial+'#arena');await p.waitForFunction(()=>window.KALISTAR_READY);await images(p);
+  await p.goto(base+'/jeu/?relic-qa='+ ++serial+'#arena');await enterKalistar(p);await images(p);
 }
 function nextDie(s,die){
   // Control the ordinary seeded roll, without replacing the engine or its data.
@@ -68,7 +68,7 @@ async function main(){
       });
       const p=await context.newPage(),label=name+'-'+f.id+'-'+f.side;
       p.on('pageerror',e=>errors.push(label+': '+e.message));p.on('response',r=>{if(r.status()>=400)errors.push(label+': '+r.status()+' '+r.url());});
-      await p.goto(base+'/jeu/#weapons');await p.waitForFunction(()=>window.KALISTAR_READY);
+      await p.goto(base+'/jeu/#weapons');await enterKalistar(p);
       await openEquipment(p,f.id);await images(p);
       const overflow=await p.locator('#weapons-dialog :is(.wc-title,.wc-rule-condition,.wc-rule-effect,.wc-flavour,.wc-activation,.wc-bearers)').evaluateAll(ns=>ns.filter(n=>n.scrollWidth>n.clientWidth+2||n.scrollHeight>n.clientHeight+2).map(n=>({class:n.className,width:[n.clientWidth,n.scrollWidth],height:[n.clientHeight,n.scrollHeight],rect:n.getBoundingClientRect().toJSON(),font:getComputedStyle(n).fontSize})));
       assert.deepEqual(overflow,[],label+' equipment copy overflow');
@@ -88,7 +88,7 @@ async function main(){
         const choice=p.locator('.eq-choice[data-trait="reraise"]');await choice.waitFor();
         assert((await p.evaluate(()=>window.__relicFx)).some(e=>e.kind==='sacrifice'));
         assert.equal(await p.locator('[data-action=next]:visible:enabled').count(),0);
-        await capture(p,label+'-choice');await p.reload();await p.waitForFunction(()=>window.KALISTAR_READY);await choice.waitFor();
+        await capture(p,label+'-choice');await p.reload();await enterKalistar(p);await choice.waitFor();
         await p.locator('[data-action=equipment-recipient][data-uid="'+f.recipientUid+'"]:visible').first().click();
         await p.waitForFunction(()=>JSON.parse(localStorage.getItem('kalistar.v4.game')).equipment.ultimates.records.some(r=>r.status==='spent'));
         result=await saved(p);assert.equal(E.matchStats(result).units.find(u=>u.uid===f.uid).hearts,1);
@@ -107,7 +107,7 @@ async function main(){
         assert(recap.totals<=recap.actions+1,'Equipment totals overlap the action: '+JSON.stringify(recap));
         await capture(p,label+'-riposte');
       }
-      E.assertState(result);await p.reload();await p.waitForFunction(()=>window.KALISTAR_READY);
+      E.assertState(result);await p.reload();await enterKalistar(p);
       assert.deepEqual(E.matchStats(await saved(p)),E.matchStats(result));
       await p.setViewportSize({width:width+13,height:height-11});await p.waitForTimeout(150);
       assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1),false,label+' horizontal overflow');

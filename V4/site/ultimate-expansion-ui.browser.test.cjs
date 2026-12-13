@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
 const F=require('./fixtures/ultimate-expansion.cjs'),UI=require('./ultimate-ui.js');
-const {openEquipment}=require('./equipment-browser-test-helpers.cjs');
+const {openEquipment,enterKalistar}=require('./equipment-browser-test-helpers.cjs');
 const modules=process.env.KALISTAR_NODE_MODULES||path.join(process.env.USERPROFILE,'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules');
 const {chromium}=createRequire(path.join(modules,'__ultimate_ui__.cjs'))('playwright');
 const dist=path.resolve(process.env.KALISTAR_DIST||path.join(__dirname,'../deploy/dist'));
@@ -9,7 +9,7 @@ const data=JSON.parse(fs.readFileSync(path.join(dist,'jeu/catalogue.json'),'utf8
 const out=path.resolve(process.env.KALISTAR_VERIFICATION_DIR||path.join(__dirname,'../revisions/2026-10-12-ultimate-expansion/verification'));
 const base='https://kalistar-ultimate-ui.invalid/Kalistar',results=[],errors=[];let browser,serial=0;
 const saved=p=>p.evaluate(()=>JSON.parse(localStorage.getItem('kalistar.v4.game')));
-async function settled(p){await p.waitForFunction(()=>window.KALISTAR_READY);await p.evaluate(()=>document.fonts.ready);}
+async function settled(p){await enterKalistar(p);await p.evaluate(()=>document.fonts.ready);}
 async function capture(p,name){
   await p.waitForFunction(()=>[...document.querySelectorAll('.slot-card>img,.ultimate-choice img,#weapons-dialog[open] img,.eq-overlay img')].every(i=>!i.getBoundingClientRect().width||i.complete&&i.naturalWidth));
   await p.screenshot({path:path.join(out,name+'.jpg'),type:'jpeg',quality:88,animations:'disabled'});
@@ -127,7 +127,9 @@ async function main(){
         await p.locator('.eq-target-mark[data-target-uid="'+f.enemy+'"]').waitFor();
       }else if(id==='griever-pendant'){
         const before=await saved(p);assert.equal(UI.total(before,'ATK'),60);
-        const row=p.locator('.duel-console [data-bonus=ultimateAttack]');assert.match(await row.innerText(),/60/);
+        await p.locator('.duel-glance [data-action=duel-details]').click();
+        const row=p.locator('#mobile-dialog [data-bonus=ultimateAttack]');assert.match(await row.innerText(),/60/);
+        await p.locator('#mobile-dialog [data-action=close]').click();
         const total=await p.locator('.duel-console .recap-totals strong').first().innerText();assert.equal(Number(total),before.duel.attackValue+60,'preview includes ultimate before DEF');
         await capture(p,prefix+'-bonus-before-defense');await p.locator('[data-action=roll]:visible').click();await phase(p,'result');
         const after=await saved(p);assert.equal(after.duel.formula.ultimateAttack,60);await capture(p,prefix+'-resolved-bonus');await geometry(p,id);

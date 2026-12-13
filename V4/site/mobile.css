@@ -132,7 +132,6 @@
   .slot .inspect { filter: drop-shadow(0 1px 2px #000); }
   .slot.selected .slot-card { outline: calc(1.25 * var(--aura-unit,1px)) solid #eec77d; outline-offset: calc(2 * var(--aura-unit,1px)); }
   .slot.target .slot-card { outline: calc(1.25 * var(--aura-unit,1px)) solid #ee8c9c; outline-offset: calc(2 * var(--aura-unit,1px)); }
-  .slot.trait-eligible .slot-card { outline: 2px solid var(--trait-color); outline-offset: 2px; }
   .battlefield .duel-console {
     position: relative; width: 100%; max-width: none; min-width: 0; min-height: 0; height: 110px;
     display: grid; grid-template-columns: 90px minmax(0,1fr) 90px; grid-template-rows: minmax(0,1fr); align-items: start; gap: 6px;
@@ -157,7 +156,7 @@
   .duel-console .console-crystal { width: 15px; height: 19px; }
   .duel-console .duel-status h2 { flex: none; font-size: 13px; line-height: 1.25; margin: 2px 0; max-height: none; overflow: visible; }
   .duel-console .duel-recap { flex: none; height: auto; margin: 4px 0 0; padding: 0; border: 0; background: transparent; }
-  .duel-console .duel-recap > :not(.recap-totals) { display: none; }
+  .duel-console .duel-recap:not(.duel-glance) > :not(.recap-totals) { display: none; }
   .duel-console .recap-totals { margin: 0; padding: 2px; gap: 2px; }
   .duel-console .recap-totals strong { font-size: 20px; }
   .duel-console .recap-totals .score-owner { display: none; }

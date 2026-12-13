@@ -1,5 +1,5 @@
 'use strict';
-const {openEquipment}=require('./equipment-browser-test-helpers.cjs');
+const {openEquipment,enterKalistar}=require('./equipment-browser-test-helpers.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
 const runtime=process.env.KALISTAR_NODE_MODULES||path.join(process.env.USERPROFILE,'.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules');
 const {chromium}=createRequire(path.join(runtime,'__rhinoz__.cjs'))('playwright');
@@ -8,7 +8,7 @@ const ids=['rhinoz-ancestral-horn'];
 const previousDefinitions=require('./fixtures/weapons-v4.5.28.json').weapons,results=[],errors=[];
 const carriers={'rhinoz-ancestral-horn':'belrog'};
 let browser,navigation=0;
-async function ready(page,view){await page.goto(base+'/jeu/?rhinoz-qa='+(++navigation)+'#'+view);await page.waitForFunction(()=>window.KALISTAR_READY);}
+async function ready(page,view){await page.goto(base+'/jeu/?rhinoz-qa='+(++navigation)+'#'+view);await enterKalistar(page);}
 async function images(page){await page.waitForFunction(()=>[...document.querySelectorAll('.weapon-card img,.eq-overlay img,.eq-detail-overlay img')].every(i=>i.complete&&i.naturalWidth>0));}
 async function alignment(page){
   const samples=await page.locator('.eq-overlay').evaluateAll(nodes=>nodes.map(node=>{
@@ -63,7 +63,7 @@ async function main(){
       const overlay=page.locator('.slot[data-unit="'+activeUid+'"] .eq-overlay');await overlay.waitFor();await images(page);await page.waitForTimeout(800);
       assert((await overlay.locator('.eq-body').getAttribute('src')).endsWith(id+'-v2.webp'));assert((await overlay.locator('.eq-rim').getAttribute('src')).endsWith(id+'-ring-v1.webp'));
       const geometry=await alignment(page),orbit=overlay.locator('.eq-orbit');assert.equal(await orbit.evaluate(n=>getComputedStyle(n).animationName),motion==='reduce'?'none':'eq-continuous-orbit');
-      if(stat==='DEF')assert(await page.locator('[data-bonus=equipmentDefense] .lucide-shield').count()>0,'defensive equipment uses a shield, not the flute music icon');
+      if(stat==='DEF'){await page.locator('.duel-glance [data-action=duel-details]').click();assert(await page.locator('#mobile-dialog [data-bonus=equipmentDefense] .lucide-shield').count()>0,'defensive equipment uses a shield, not the flute music icon');;await page.locator('#mobile-dialog [data-action=close]').click();}
       await page.screenshot({path:path.join(out,name+'-'+id+'-arena.png')});
       await page.locator('.slot[data-unit="'+activeUid+'"] [data-action=detail]').click();await images(page);assert.equal(await page.locator('.eq-detail-overlay').getAttribute('data-weapon-id'),id);
       await page.waitForTimeout(800);await page.screenshot({path:path.join(out,name+'-'+id+'-inspection.png')});await page.locator('#detail-dialog [data-action=close]').click();
@@ -75,7 +75,7 @@ async function main(){
         return {formula:E.restoreGame(s).duel.formula,log:s.log};
       });
       assert.equal(formula.formula[stat==='DEF'?'equipmentDefense':'equipmentAttack'],20);assert(formula.log.some(l=>l.text.includes('+20 '+stat)));
-      await page.reload();await page.waitForFunction(()=>window.KALISTAR_READY);await page.locator('.slot[data-unit="'+activeUid+'"] .eq-overlay').waitFor();
+      await page.reload();await enterKalistar(page);await page.locator('.slot[data-unit="'+activeUid+'"] .eq-overlay').waitFor();
       results.push({name,id,side,geometry,formula:formula.formula,compatible:[],historicalArenaPreserved:true});
     }
     await context.close();

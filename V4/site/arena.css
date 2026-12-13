@@ -28,7 +28,7 @@ body.arena-view .arena-finale{min-height:100%}
 .battlefield[data-tension="true"]>.arena-tension{opacity:.34}
 .battlefield[data-awakening="true"]>.arena-tension{opacity:.26}
 .battlefield:is([data-presentation="duel"],[data-presentation="action"],[data-presentation="resolved"])>.arena-tension{background:#020907;opacity:.54}
-.battlefield:is([data-presentation="duel"],[data-presentation="action"],[data-presentation="resolved"]) .slot:not(.challenger):not(.effect-focused),
+.battlefield:not([data-support-choice]):is([data-presentation="duel"],[data-presentation="action"],[data-presentation="resolved"]) .slot:not(.challenger,.effect-focused),
 .battlefield:is([data-presentation="duel"],[data-presentation="action"],[data-presentation="resolved"]) .reserve-zone{filter:brightness(.55)}
 .arena-arrival{background:radial-gradient(ellipse at center,var(--arrival-color,#e8dccb),transparent 78%);opacity:0}
 .arena-view .slot.effect-focused{filter:none!important;opacity:1!important;z-index:11!important}

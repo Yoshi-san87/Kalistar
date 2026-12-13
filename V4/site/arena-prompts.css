@@ -4,6 +4,58 @@
   border:1px solid #99dcd1;box-shadow:inset 0 0 7px #99dcd138,0 0 5px #99dcd12e;opacity:.6;
 }
 .arena-view .slot.enemy .slot-card[data-arena-prompt]::after { border-color:#e8a2ac;box-shadow:inset 0 0 7px #e8a2ac38,0 0 5px #e8a2ac2e; }
+
+/* A bright source and matching sockets distinguish a transfer from an attack. */
+.decision-seal {
+  --seal-size:clamp(16px,34%,30px);
+  position:absolute;left:50%;z-index:5;width:var(--seal-size);aspect-ratio:1;display:grid;place-items:center;pointer-events:none;
+  transform:translateX(-50%);color:var(--decision-color,#f2c891);
+}
+.decision-seal::before {
+  content:'';position:absolute;inset:8%;border:1px solid currentColor;background:#101919;
+  transform:rotate(45deg);border-radius:2px;box-shadow:0 2px 7px #000e,0 0 8px color-mix(in srgb,currentColor 35%,transparent);
+}
+.decision-seal>span { position:relative;display:grid;place-items:center;width:74%;height:74%; }
+.decision-seal img,.decision-seal .lucide { width:100%;height:100%;object-fit:contain; }
+.decision-seal--source { top:5%; }
+.decision-seal--source::before { background:color-mix(in srgb,currentColor 24%,#111b1b);box-shadow:0 0 10px currentColor; }
+.decision-seal--target,.decision-seal--held { bottom:5%; }
+.decision-seal--held { color:#a1a9a4;opacity:.75; }
+.battlefield[data-support-choice]>.arena-tension { background:#020907;opacity:.62; }
+.battlefield[data-support-choice] :is(.slot:not([data-decision-source]):not([data-decision-target]):not(.effect-focused),.reserve-zone) { filter:brightness(.43) saturate(.78); }
+.battlefield[data-support-choice] .slot:is([data-decision-source],[data-decision-target]) { filter:none; }
+.battlefield[data-support-choice] .slot-card:disabled { opacity:1;cursor:default; }
+:is(.battlefield[data-support-choice] .slot[data-decision-target="ready"]>.slot-card,.guide-card[data-decision-target="ready"]) {
+  outline:2px solid var(--decision-color,#f2c891);outline-offset:1px;
+}
+.battlefield[data-support-choice] .slot[data-decision-target="held"]>.slot-card { outline:1px dashed #b4baa0;outline-offset:1px; }
+.battlefield[data-support-choice] .slot[data-decision-target]>.slot-card::after {
+  border:0;box-shadow:none;opacity:.85;
+  background:linear-gradient(90deg,var(--decision-color) 11px,transparent 0) left top/100% 2px no-repeat,
+    linear-gradient(270deg,var(--decision-color) 11px,transparent 0) right bottom/100% 2px no-repeat;
+}
+.battlefield[data-support-choice] .slot[data-decision-target]>.slot-card:is(:hover,:focus-visible),
+.guide-card[data-decision-target]:is(:hover,:focus-visible) { outline-color:#fff1c4;outline-offset:3px; }
+.battlefield[data-support-choice] .slot[data-decision-target="held"]>.slot-card::after { opacity:0; }
+body.arena-view:not(.lineup-opening):not(:has(dialog[open])) #app:not(.rolling) .slot-card[data-arena-prompt="support"]::after { animation:none; }
+body.arena-view:not(.lineup-opening):not(:has(dialog[open])) #app:not(.rolling) .slot-card .decision-seal--target,
+.guide-card .decision-seal--target { animation:decision-reveal .65s ease-out 2 alternate; }
+body.lineup-opening .slot-card .decision-seal,body:has(dialog[open]) .slot-card .decision-seal,
+#app.rolling .slot-card .decision-seal { visibility:hidden; }
+.arena-view .duel-console .duel-glance {
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:0;overflow:visible;
+}
+.duel-glance .recap-totals { width:100%;margin:0; }
+.duel-glance-emblem { display:grid;place-items:center;color:#d2bc87; }
+.duel-glance-emblem .lucide { width:18px;height:18px; }
+.duel-glance-effect { display:block;width:30px;height:30px;object-fit:contain; }
+.duel-glance .icon-button[data-action="duel-details"] {
+  width:36px;height:32px;min-height:32px;display:grid;place-items:center;padding:0;background:transparent;border-color:transparent;color:#d3c29f;
+}
+.duel-glance .icon-button[data-action="duel-details"]:is(:hover,:focus-visible) { color:#fff3d6;border-color:#ad956e; }
+.duel-glance .icon-button .lucide { width:16px;height:16px; }
+.decision-glance>.decision-seal { position:relative;left:auto;top:auto;transform:none;--seal-size:34px; }
+.decision-glance>b { color:var(--decision-color);font:700 13px/1.25 var(--serif); }
 .arena-view .ritual-action .arena-action-cue { position:absolute;inset:-1px;z-index:3;pointer-events:none;overflow:hidden;border-radius:3px;padding:3px;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude; }
 .arena-action-cue::before { content:'';position:absolute;left:50%;top:50%;width:220%;aspect-ratio:1;background:conic-gradient(transparent 0 20%,var(--action-color,#9cdbcb) 28%,#9af6ed 32%,#fffbe5 36%,transparent 40% 70%,#d6aa76 80%,#fffbe5 86%,transparent 90%);transform:translate(-50%,-50%); }
 .arena-action-cue::after { content:'';position:absolute;inset:0;border:3px solid var(--action-color,#9cdbcb);opacity:.3; }
@@ -24,7 +76,15 @@ body.lineup-opening .slot-card[data-arena-prompt]::after,body:has(dialog[open]) 
 @keyframes arena-sigil-beat { 0%,100%{scale:.92;opacity:.65}45%,55%{scale:1.06;opacity:1} }
 @keyframes arena-action-halo { 0%,100%{opacity:.06}45%,55%{opacity:.6} }
 @keyframes arena-action-nudge { from{transform:translateX(-2px);opacity:.45}to{transform:translateX(2px);opacity:1} }
+@keyframes decision-reveal { 0%{transform:translateX(-50%) scale(1);opacity:1}50%{transform:translateX(-50%) scale(1.13);opacity:.68}100%{transform:translateX(-50%) scale(1);opacity:1} }
 @media(prefers-reduced-motion:reduce) {
-  .arena-view .slot-card[data-arena-prompt]::after,.arena-view .arena-action-cue::before,.arena-view .arena-action-cue::after,.arena-view .ritual-action .action-sigil,.arena-view .ritual-action .action-tail,.arena-view .ritual-action::after { animation:none!important; }
+  .arena-view .slot-card[data-arena-prompt]::after,.arena-view .arena-action-cue::before,.arena-view .arena-action-cue::after,.arena-view .ritual-action .action-sigil,.arena-view .ritual-action .action-tail,.arena-view .ritual-action::after,.decision-seal { animation:none!important; }
   .arena-view .arena-action-cue::before { display:none; }
+}
+@media(max-width:699px),(pointer:coarse) and (max-width:1100px) and (max-height:500px) {
+  .battlefield[data-support-choice] .slot .inspect:not(:focus-visible) { opacity:0;pointer-events:none; }
+  .arena-view .duel-console .duel-glance { gap:0; }
+  .duel-glance :is(.duel-glance-emblem,.duel-glance-effect) { display:none; }
+  .duel-glance .icon-button[data-action="duel-details"] { width:44px;height:44px;min-height:44px; }
+  .decision-glance>.decision-seal { --seal-size:24px; }
 }

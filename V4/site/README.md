@@ -178,6 +178,15 @@ dans leur orientation d'origine. Les ancres d'equipement en arene ne changent pa
 | Fin et bilan | `arena-finale.js`, `match-report.js`, `battle-report.js`, `trophies.js` |
 | Lecture et monde | `story-reader.js`, `map-view.js`, `guide-scenario.js`, `guide-view.js`, `library-view.js` |
 
+Les commandes du Guide et de l'Arene partagent le vocabulaire et les symboles
+de `duel-decisions.js`. Le Guide reproduit la selection attaquant, cible,
+puis validation du duel. Pour un don, le sceau prend la couleur du soutien :
+la source et les destinataires s'eclairent sans modifier la formation. Un
+destinataire qui possede deja cette charge garde un contour plus discret,
+sans alteration des coups legaux. Les impulsions sont finies et facultatives
+avec Reduced Motion. Le panneau du duel garde les totaux ; son bouton
+de calcul ouvre le detail dans le dialogue existant.
+
 Le theme officiel est gere par `theme-music.js`, active seulement apres Entrer,
 sans requete audio pendant le film ni l'accueil de lecture. Ses reglages sont
 locaux a l'appareil ; aucun ajout au schema cloud. Voir

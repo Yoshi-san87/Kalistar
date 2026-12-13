@@ -54,11 +54,42 @@ async function main(){
       await page.waitForFunction(()=>document.querySelector('.duel-console')?.dataset.phase==='attack');
       assert.equal(await page.locator('[data-arena-prompt]').count(),0);
       assert.equal(await page.locator('[data-action=roll] .arena-action-cue').evaluate(n=>getComputedStyle(n,'::before').animationName),'arena-action-orbit');
+      assert.equal(await page.locator('.duel-console [data-bonus]').count(),0,'no calculation table in the decision area');
+      const details=page.locator('.duel-glance [data-action=duel-details]');await details.click();
+      assert(await page.locator('#mobile-dialog[open] [data-bonus=weapon]').isVisible(),'the full table is one click away');
+      await page.keyboard.press('Escape');await page.locator('#mobile-dialog[open]').waitFor({state:'hidden'});
       await load(states['result-0']);assert.equal(await page.locator('[data-action=next] .arena-action-cue').evaluate(n=>getComputedStyle(n,'::before').animationName),'arena-action-orbit');
       await load({...states['choose-1'],mode:'ai'});assert.equal(await page.locator('[data-arena-prompt]').count(),0,'AI decisions are not clickable prompts');
-      for(const state of Object.values(states).filter(s=>['clover','guard','potion','physical','heart'].includes(s.phase)).slice(0,3)){
+      const choices=Object.values(states).filter(s=>['clover','guard','potion','physical','heart'].includes(s.phase));assert(choices.length>0);
+      const physical=choices.find(s=>s.phase==='physical'&&s.turn===0)||choices[0];
+      for(const state of [...new Set([physical,...choices.slice(0,3)])]){
         await load(state);const prompts=await page.locator('[data-arena-prompt=support]').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.side)));
-        assert(prompts.length>0&&prompts.every(side=>side===state.turn),'only real friendly support recipients are prompted');
+        assert.equal(prompts.length,state.players[state.turn].board.filter(Boolean).length);
+        assert(prompts.every(side=>side===state.turn),'only real friendly support recipients are prompted');
+        const field=page.locator('.battlefield[data-support-choice]'),source=field.locator('[data-decision-source]');
+        assert.equal(await source.getAttribute('data-unit'),state.duel.attacker);
+        const lit=field.locator('[data-decision-target]>.slot-card:enabled'),dark=field.locator('.slot:not([data-decision-source],[data-decision-target])');
+        assert.equal(await lit.count(),prompts.length);
+        assert.equal(await dark.locator('.slot-card:enabled').count(),0,'wrong clicks are actually inactive');
+        assert((await lit.evaluateAll(ns=>ns.map(n=>getComputedStyle(n.closest('.slot')).filter))).every(filter=>filter==='none'),'eligibles are not darkened by duel focus');
+        assert.match(await dark.first().evaluate(n=>getComputedStyle(n).filter),/brightness\(/);
+        assert.equal(await source.locator('.decision-seal--source').evaluate(n=>getComputedStyle(n).pointerEvents),'none');
+        if(state===physical){
+          await page.screenshot({path:path.join(out,name+'-support.png')});
+          const target=lit.first(),uid=await target.evaluate(n=>n.closest('.slot').dataset.unit);
+          await page.emulateMedia({reducedMotion:'reduce'});
+          const seal=target.locator('.decision-seal--target,.decision-seal--held');assert.equal(await seal.evaluate(n=>getComputedStyle(n).animationName),'none');assert(await seal.isVisible());
+          if(mobile){
+            const hit=await seal.evaluate(n=>{const r=n.getBoundingClientRect();return n.closest('button').contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));});
+            assert(hit,'the illuminated seal does not share its touch target with the inspect control');
+            await target.tap();
+          }else{await target.focus();await page.keyboard.press('Enter');}
+          await field.waitFor({state:'detached'});
+          await page.waitForFunction(uid=>{const d=JSON.parse(localStorage.getItem('kalistar.v4.game')).duel;return [d.guardGranted,d.reraiseGranted,d.cloverGranted,d.manaGranted,d.physicalGranted].includes(uid);},uid);
+          assert.equal(await page.locator('.formation .decision-seal').count(),0);
+          if(!mobile)assert(await page.locator('.duel-actions [data-action=next]').evaluate(n=>document.activeElement===n),'keyboard continues from the completed choice');
+          await page.emulateMedia({reducedMotion:'no-preference'});
+        }
       }
       await load(states['choose-0']);await page.locator('[data-action=arena-menu]:visible').click();
       assert.equal(await first.evaluate(n=>getComputedStyle(n,'::after').visibility),'hidden','modal blocks decorative click cues');

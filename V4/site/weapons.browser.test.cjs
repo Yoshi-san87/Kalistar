@@ -1,5 +1,5 @@
 'use strict';
-const {openEquipment}=require('./equipment-browser-test-helpers.cjs');
+const {openEquipment,enterKalistar}=require('./equipment-browser-test-helpers.cjs');
 const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{createRequire}=require('node:module');
 const runtime=process.env.KALISTAR_NODE_MODULES||path.join(process.env.USERPROFILE||'','.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules');
 const {chromium}=createRequire(path.join(runtime,'__weapons_browser__.cjs'))('playwright');
@@ -10,7 +10,7 @@ const built=process.env.KALISTAR_BUILT_SITE==='1',dist=path.resolve(__dirname,'.
 const base=process.env.KALISTAR_URL||(built?'https://kalistar-qa.invalid/Kalistar':'http://127.0.0.1:4304'),out=process.env.KALISTAR_VERIFICATION_DIR||path.join(__dirname,'verification/weapons',...(built?['pages']:[]));
 const results=[],errors=[];let browser;
 let navigation=0;
-async function ready(page,hash='weapons'){await page.goto(base+'/jeu/?weapons-qa='+ ++navigation+'#'+hash);await page.waitForFunction(()=>window.KALISTAR_READY);}
+async function ready(page,hash='weapons'){await page.goto(base+'/jeu/?weapons-qa='+ ++navigation+'#'+hash);await enterKalistar(page);}
 async function rotation(page,selector,label){
   const node=page.locator(selector).first(),before=await node.evaluate(n=>getComputedStyle(n).transform);
   await page.waitForFunction(({selector,before})=>{
@@ -199,9 +199,11 @@ async function currentThreeSlots(page,name,viewport,motion){
   await page.waitForFunction(()=>[...document.querySelectorAll('.eq-overlay img')].every(i=>i.complete&&i.naturalWidth===488));
   assert.deepEqual((await page.locator('.eq-overlay').evaluateAll(nodes=>nodes.map(n=>n.dataset.slot))).sort(),['relic','shield','shield','weapon','weapon']);
   await alignment(page,name+' current 4.6 three native anchors');
-  assert.match(await page.locator('[data-bonus=equipmentAttack]').innerText(),/Hache du Roi Déchu/);
-  assert.match(await page.locator('[data-bonus=equipmentDefense]').innerText(),/Rempart de Durane/);
-  assert.equal(await page.locator('.recap-equipment-art').count(),2);
+  await page.locator('.duel-glance [data-action=duel-details]').click();
+  assert.match(await page.locator('#mobile-dialog [data-bonus=equipmentAttack]').innerText(),/Hache du Roi Déchu/);
+  assert.match(await page.locator('#mobile-dialog [data-bonus=equipmentDefense]').innerText(),/Rempart de Durane/);
+  assert.equal(await page.locator('#mobile-dialog .recap-equipment-art').count(),2);
+  await page.locator('#mobile-dialog [data-action=close]').click();
   await inspect(page,`.slot[data-unit="${duel.attacker}"] [data-action=detail]`,['fallen-king-axe','durane-rampart'],motion,{label:name+' current ATK anchor inspection'});await closeDetail(page);
   await inspect(page,`.slot[data-unit="${duel.defender}"] [data-action=detail]`,['fallen-king-axe','durane-rampart','exiled-king-seal'],motion,{label:name+' current DEF and relic anchor inspection'});
   await page.setViewportSize({width:viewport.width-20,height:viewport.height-40});await detailAlignment(page,name+' current multi-slot inspector resize',motion);
@@ -215,12 +217,12 @@ async function currentThreeSlots(page,name,viewport,motion){
   const animations=await page.locator('.eq-overlay .eq-orbit').evaluateAll(nodes=>nodes.map(n=>({active:n.closest('.eq-overlay').classList.contains('is-active'),name:getComputedStyle(n).animationName,iterations:getComputedStyle(n).animationIterationCount})));
   assert(animations.every(a=>motion==='reduce'||!a.active?a.name==='none':a.name==='eq-continuous-orbit'&&a.iterations==='infinite'));
   await page.screenshot({path:path.join(out,name+'-current-three-slot-duel.png')});
-  await page.reload();await page.waitForFunction(()=>window.KALISTAR_READY);await alignment(page,name+' current three-slot snapshot reload');
+  await page.reload();await enterKalistar(page);await alignment(page,name+' current three-slot snapshot reload');
   assert.equal(await page.evaluate(()=>JSON.stringify(KALISTAR_DB.equipment.profile(KALISTAR_ACTIVE_USER))),profileBefore,'match snapshot never changes the profile');
   await page.evaluate(async()=>{
     const E=KalistarEngine.createEngine(KALISTAR_DATA),s=JSON.parse(localStorage.getItem('kalistar.v4.game'));E.next(s);E.assertState(s);
     await KALISTAR_DB.saveGame(s);localStorage.setItem('kalistar.v4.game',JSON.stringify(s));
-  });await page.reload();await page.waitForFunction(()=>window.KALISTAR_READY);
+  });await page.reload();await enterKalistar(page);
   assert.equal(await page.locator('.eq-overlay[data-slot=weapon],.eq-overlay[data-slot=shield]').count(),4,'direct equipment stays visible at next duel');
   assert.equal(await page.locator('.eq-overlay.is-active[data-slot=weapon],.eq-overlay.is-active[data-slot=shield]').count(),0,'direct D6 rotation stops at next duel');
   assert.equal(await page.locator('.eq-overlay[data-slot=relic]').count(),1,'unspent conditional relic stays active');
@@ -293,7 +295,7 @@ assert.match(await page.title(),/^Kalistar V4\.6\.61/);
     }
     await equipment(page,'fallen-king-axe');await equipment(page,'little-joys-flute');
     await page.screenshot({path:path.join(out,name+'-arsenal.png')});
-    await page.reload();await page.waitForFunction(()=>window.KALISTAR_READY);
+    await page.reload();await enterKalistar(page);
     assert.match(await page.locator('.weapons-page [data-weapon-holder=fallen-king-axe]').getAttribute('aria-label'),/Porteur : BALMHYR/);
     assert.equal(await page.locator('.weapons-page [data-weapon=fallen-king-axe] .wc-holder img').getAttribute('alt'),'BALMHYR');
     await page.locator('[data-weapon=fallen-king-axe]').click();assert.equal(await page.locator('.weapon-carriers article').count(),1);await page.screenshot({path:path.join(out,name+'-weapon-detail.png')});
@@ -367,7 +369,9 @@ assert.match(await page.title(),/^Kalistar V4\.6\.61/);
       await rotation(page,'.eq-overlay .eq-orbit','active archived weapon continuously rotates');
     }
     await page.locator('[data-action=lock]').click();await page.locator('[data-action=roll]').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('kalistar.v4.game')).phase==='defense');
-    assert.match(await page.locator('[data-bonus=equipmentAttack]').innerText(),/30/);
+    await page.locator('.duel-glance [data-action=duel-details]').click();
+    assert.match(await page.locator('#mobile-dialog [data-bonus=equipmentAttack]').innerText(),/30/);
+    await page.locator('#mobile-dialog [data-action=close]').click();
     await page.locator('[data-action=roll]').click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('kalistar.v4.game')).phase==='result');
     const numeric=await page.evaluate(()=>JSON.parse(localStorage.getItem('kalistar.v4.game')).duel.formula);assert.equal(numeric.equipmentAttack,30);
     await alignment(page,name+' after attack');
@@ -395,22 +399,22 @@ assert.match(await page.title(),/^Kalistar V4\.6\.61/);
     }
     if(name==='reduced')assert.equal(await page.locator('.eq-overlay').evaluate(n=>n.getAnimations({subtree:true}).length),0);
     const snapshot=await page.evaluate(async()=>{const s=JSON.parse(localStorage.getItem('kalistar.v4.game'));await KALISTAR_DB.equipment.unequip(KALISTAR_ACTIVE_USER,'balmhyr','fallen-king-axe');return s.equipment.loadouts[0].balmhyr||s.equipment.loadouts[1].balmhyr;});assert.equal(snapshot,'fallen-king-axe');
-    await page.reload();await page.waitForFunction(()=>window.KALISTAR_READY);assert.equal(await page.locator('.eq-overlay').count(),1,'match keeps its original loadout');
+    await page.reload();await enterKalistar(page);assert.equal(await page.locator('.eq-overlay').count(),1,'match keeps its original loadout');
     await inspect(page,`.slot:has(.eq-overlay) [data-action=detail]`,'fallen-king-axe',motion,{label:name+' inspection preserves original match equipment'});await closeDetail(page);
     await prepare(page,'flute');
     const beneficiary=await page.evaluate(()=>JSON.parse(localStorage.getItem('kalistar.v4.game')).players[0].board.find(u=>KALISTAR_DATA.cards.find(c=>c.id===u?.cardId)?.characterId==='balmhyr').uid);
     await page.locator(`.slot[data-unit="${beneficiary}"] .slot-card`).click();await page.waitForFunction(()=>JSON.parse(localStorage.getItem('kalistar.v4.game')).phase==='result');
     await alignment(page,name+' archived 4.5.64 flute support');assert.equal(await page.locator('.eq-pending').count(),1);await page.screenshot({path:path.join(out,name+'-flute-support.png')});
     await inspect(page,'.slot:has(.eq-overlay) [data-action=detail]','little-joys-flute',motion,{label:name+' active flute inspection'});await closeDetail(page);
-    await page.reload();await page.waitForFunction(()=>window.KALISTAR_READY);assert.equal(await page.locator('.eq-pending').count(),1);
+    await page.reload();await enterKalistar(page);assert.equal(await page.locator('.eq-pending').count(),1);
     await page.evaluate(()=>{
       const s=JSON.parse(localStorage.getItem('kalistar.v4.game')),E=KalistarEngine.createEngine(KALISTAR_DATA);E.next(s);
       const b=s.players[0].board.find(u=>E.card(u).characterId==='balmhyr'),a=s.players[1].board[0];
       E.lock(s,0,s.players[0].board.indexOf(b));E.rollAttack(s,6);E.rollDefense(s,6);E.assertState(s);
       if(s.duel.formula.equipmentDefense!==30)throw Error('Missing real DEF bonus.');
       localStorage.setItem('kalistar.v4.game',JSON.stringify(s));
-    });await page.reload();await page.waitForFunction(()=>window.KALISTAR_READY);
-    assert.equal(await page.locator('.eq-pending').count(),0);assert.equal(await page.locator('.eq-overlay').count(),0);assert.match(await page.locator('[data-bonus=equipmentDefense]').innerText(),/30/);
+    });await page.reload();await enterKalistar(page);
+    assert.equal(await page.locator('.eq-pending').count(),0);assert.equal(await page.locator('.eq-overlay').count(),0);await page.locator('.duel-glance [data-action=duel-details]').click();assert.match(await page.locator('#mobile-dialog [data-bonus=equipmentDefense]').innerText(),/30/);await page.locator('#mobile-dialog [data-action=close]').click();
     const spent=await page.evaluate(()=>JSON.parse(localStorage.getItem('kalistar.v4.game')).players[0].board.find(u=>KALISTAR_DATA.cards.find(c=>c.id===u?.cardId)?.characterId==='momo').uid);
     await inspect(page,`.slot[data-unit="${spent}"] [data-action=detail]`,null,motion,{label:name+' consumed flute inspection'});await closeDetail(page);
     await currentThreeSlots(page,name,viewport,motion);

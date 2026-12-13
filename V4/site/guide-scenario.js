@@ -7,7 +7,7 @@
   const reserves=[['30000013','30000002','30000021','30000034','30000003'],['30000019','30000004','30000009','30000039','30000041']];
   const chapters=[
     ['formation','Les dix compagnons','Formation, capitaine et initiative'],
-    ['block','Le premier duel','Attaquant, cible, jets et Block'],
+    ['block','Le premier duel','Attaquant, cible et Block'],
     ['kill','Ouvrir une brèche','Élimination et remplacement'],
     ['kalistel','Une seconde chance','Éclat partagé et résultat obligatoire'],
     ['magic','Le cristal et la barrière','Attaque magique et calcul détaillé'],
@@ -78,48 +78,48 @@
       if(id==='formation'){
         s=base();s=E.newGame(...s.composition.teams,{mode:'local',seed:'KALISTAR-GUIDE',turnOrder:'ABBA',arenaId:'ruins'});
         intro='Dix cartes distinctes : cinq titulaires, cinq réservistes. Chaque poste doit être couvert au moins deux fois. Balmhyr et Nazar sont capitaines ; une seule Rainbow par équipe.';
-        add('rollInitiative',[[3,3]],'Lance les dés des capitaines. En cas d’égalité, les deux relancent.');
-        add('rollInitiative',[[5,2]],'Relance : le plus grand jet ouvre la rencontre.');
+        add('rollInitiative',[[3,3]],'Le tirage des capitaines décide qui ouvre la rencontre.');
+        add('rollInitiative',[[5,2]],'Égalité : les deux capitaines relancent. Le meilleur résultat l’emporte.');
         conclusion='Les Compagnons ouvrent. Puis les Sentinelles jouent deux actions, les Compagnons deux, et ainsi de suite. Une défense ou un remplacement ne fait pas avancer cette séquence.';
       }else if(id==='block'){
-        intro='Un seul duel à la fois. Choisis Balmhyr puis Nazar. Pour cet entraînement, les faces des dés sont préparées ; les profils et calculs sont ceux du jeu.';
-        engage(0,0,'Choisis Balmhyr, puis Nazar comme cible.');attack(3,'Lance l’ATK : un 3 est préparé.');accept('Garde ce jet, sans dépenser d’éclat.');defend(6,'Lance la DEF : Nazar obtient son 6.');
-        conclusion='La défense tient si son total atteint ou dépasse l’ATK. Une égalité est également un Block. Le résultat reste consultable avant Tour suivant.';
+        intro='Balmhyr affronte Nazar. Les résultats sont préparés pour cet exercice, mais les cartes et les calculs sont les mêmes qu’en Arène.';
+        engage(0,0,'Choisis Balmhyr, puis Nazar comme cible.');attack(3,'Balmhyr prépare son assaut.');accept('Conserve l’élan sans dépenser d’éclat.');defend(6,'Nazar tient sa ligne.');
+        conclusion='La défense tient si son total atteint ou dépasse l’ATK. Une égalité est aussi un Block. Le détail reste consultable avant de poursuivre le combat.';
       }else if(id==='kill'){
         intro='Lok ouvre une brèche dans la ligne de Zviri. Seule une élimination définitive marque un kill.';
-        engage(1,1,'Choisis Lok puis Zviri.');attack(6,'Lance le 6 ATK de Lok.');accept('Conserve le jet.');defend(1,'Zviri obtient son 1 DEF.');add('next',[],'Passe au tour suivant : une place devient disponible.');add('autoDeploy',[1],'Fais entrer le réserviste compatible.');
+        engage(1,1,'Choisis Lok puis Zviri.');attack(6,'Lok porte l’assaut.');accept('Conserve l’élan.');defend(1,'Zviri tente de résister.');add('next',[],'Poursuis le combat : une place se libère.');add('autoDeploy',[1],'Darnako peut prendre le poste libéré.');
         conclusion='Darnako prend le poste libéré. Une réserve est commune, mais chaque remplaçant doit être compatible avec le poste. Les cartes vivantes ne changent pas de place.';
       }else if(id==='kalistel'){
         intro='Deux éclats par équipe, pas deux par carte. Une relance garde les mêmes participants et impose le second résultat, même moins bon.';
-        engage(1,0,'Choisis Lok puis Nazar.');attack(6,'Lok obtient un 6. Pour comprendre le risque, relance-le.');add('useKalistel',[1],'Dépense un éclat : le nouveau jet est un 1.');defend(6,'Résous la défense.');
+        engage(1,0,'Choisis Lok puis Nazar.');attack(6,'Lok prépare son assaut.');add('useKalistel',[1],'Dépense un éclat. La relance remplace le premier résultat.');defend(6,'Nazar fait front.');
         conclusion='Le 6 abandonné n’a produit aucun effet. Le 1 est obligatoire. Il reste un éclat aux Compagnons ; les Sentinelles ont encore leurs deux charges.';
       }else if(id==='magic'){
         intro='Malinia attaque par magie. La barrière de Soryn ne vaut pas de la DEF : elle réduit une ATK magique de 30 sur cette face.';
-        engage(3,3,'Choisis Malinia puis Soryn.');attack(4,'Lance le 4 magique de Malinia.');accept('Garde le jet.');defend(4,'Soryn défend avec sa face barrière 4.');
+        engage(3,3,'Choisis Malinia puis Soryn.');attack(4,'La magie de Malinia entre en jeu.');accept('Conserve l’élan.');defend(4,'Soryn fait front.');
         conclusion='Le récapitulatif sépare arme imprimée, cristal, faction, terrain et barrière. La barrière ne réduit jamais une attaque physique ; la garde physique est un autre effet.';
       }else if(id==='equipment'){
         intro='La Hache du Roi Déchu et le Rempart de Durane sont équipés sur Balmhyr. Au repos ils sont visibles, mais ne donnent rien. Leur bonus n’arrive que sur un 6 numérique conservé.';
-        engage(0,0,'Choisis Balmhyr puis Nazar.');attack(6,'Balmhyr obtient un 6 ; le bonus n’est pas encore engagé.');accept('Conserve le 6 : la Hache ajoute réellement +30 ATK.');defend(6,'Résous la première défense.');add('next',[],'Les Sentinelles jouent.');engage(1,0,'Choisis Zviri puis Balmhyr.');attack(5,'Zviri obtient une attaque numérique.');accept('Garde ce jet.');defend(6,'Balmhyr obtient un 6 DEF : le Rempart ajoute +30 DEF.');
+        engage(0,0,'Choisis Balmhyr puis Nazar.');attack(6,'Balmhyr obtient un 6 ; le bonus n’est pas encore engagé.');accept('Conserve le 6 : la Hache ajoute réellement +30 ATK.');defend(6,'Résous la première défense.');add('next',[],'Les Sentinelles jouent.');engage(1,0,'Choisis Zviri puis Balmhyr.');attack(5,'Zviri obtient une attaque numérique.');accept('Conserve l’élan.');defend(6,'Balmhyr obtient un 6 DEF : le Rempart ajoute +30 DEF.');
         conclusion='Le type Hache imprimé reste celui des matchups. La protection contribue même si le duel devait être perdu ; sans son activation, un Block garde son animation habituelle.';
       }else if(id==='guard'){
         intro='Un soutien est une action entière. Balmhyr peut préparer une garde pour Lok ; elle attend une vraie défense numérique physique.';
-        engage(0,1,'Choisis Balmhyr puis Zviri.');attack(2,'La face 2 de Balmhyr donne Garde, pas un score ATK.');accept('Conserve la face de soutien.');grant('grantGuard',0,1,'Choisis Lok : il reçoit une garde de +60.');add('next',[],'Passe à l’action adverse.');engage(1,1,'Choisis Zviri puis Lok.');attack(2,'Lance une attaque physique.');accept('Garde le jet.');defend(3,'Lok défend : la garde entre dans le total.');
+        engage(0,1,'Choisis Balmhyr puis Zviri.');attack(2,'La face 2 de Balmhyr donne Garde, pas un score ATK.');accept('Conserve la face de soutien.');grant('grantGuard',0,1,'Choisis Lok : il reçoit une garde de +60.');add('next',[],'Passe à l’action adverse.');engage(1,1,'Choisis Zviri puis Lok.');attack(2,'L’assaut est physique.');accept('Conserve l’élan.');defend(3,'Lok défend : la garde entre dans le total.');
         conclusion='La garde est consommée une fois. Elle reste valable pour les relances du même duel, mais la magie, l’esquive et Mort ne la consomment pas. Deux gardes ne se cumulent pas.';
       }else if(id==='clover'){
         intro='Momo donne de la chance à Lok. Le trèfle attend une défense numérique insuffisante ; il ne s’use pas sur un Block ni contre Mort.';
-        engage(2,1,'Choisis Momo puis Zviri.');attack(4,'Le 4 ATK de Momo est un trèfle.');accept('Garde ce soutien.');grant('grantClover',0,1,'Donne le trèfle à Lok.');add('next',[],'Passe à l’action adverse.');engage(1,1,'Choisis Zviri puis Lok.');attack(2,'Lance une attaque physique.');accept('Garde le jet.');defend(1,'Lok obtient une défense faible : son trèfle est consommé.');defend(6,'Effectue la seconde défense automatique.');
+        engage(2,1,'Choisis Momo puis Zviri.');attack(4,'Le 4 ATK de Momo est un trèfle.');accept('Garde ce soutien.');grant('grantClover',0,1,'Donne le trèfle à Lok.');add('next',[],'Passe à l’action adverse.');engage(1,1,'Choisis Zviri puis Lok.');attack(2,'L’assaut est physique.');accept('Conserve l’élan.');defend(1,'Lok obtient une défense faible : son trèfle est consommé.');defend(6,'Effectue la seconde défense automatique.');
         conclusion='Une seule chance supplémentaire. Le deuxième calcul est le résultat final ; les statistiques ne comptent pas deux duels. Les traits de catégories différentes peuvent coexister.';
       }else if(id==='mana'){
         intro='La potion de Momo attend la prochaine attaque numérique magique de son bénéficiaire. Un soutien ou une attaque physique ne la dépense pas.';
         engage(2,0,'Choisis Momo puis Nazar.');attack(2,'Le 2 de Momo donne une potion.');accept('Garde le soutien.');grant('grantPotion',0,3,'Donne la potion à Malinia.');add('next',[],'Observe les deux actions suivantes des Sentinelles.');
-        conclusion='La potion donnera +60 à Malinia sur son prochain jet magique conservé. L’exercice suivant permet d’en voir l’utilisation réelle.';
+        conclusion='La potion donnera +60 à Malinia sur son prochain résultat d’attaque magique conservé. L’exercice suivant permet d’en voir l’utilisation réelle.';
         // Keep the practice interactive without making the learner play unrelated filler.
-        add('continueMagic',[],'Rejoins la prochaine action de Malinia.');engage(3,0,'Choisis Malinia puis Nazar.');attack(5,'Lance une attaque magique.');accept('Conserve le jet : la potion est maintenant consommée.');defend(6,'Résous la défense.');
+        add('continueMagic',[],'Rejoins la prochaine action de Malinia.');engage(3,0,'Choisis Malinia puis Nazar.');attack(5,'L’assaut est magique.');accept('Conserve l’élan : la potion est maintenant consommée.');defend(6,'Résous la défense.');
       }else if(id==='physical'){
         // Taulio enters legally after Balmhyr falls, retaining the common reserve rule.
         s=base(1);killSlot(s,1,0);advance(s);toSide(s,0);
         intro='Balmhyr est tombé pendant la préparation ; Taulio a pris sa place. Son soutien physique prépare Lok.';
-        engage(0,0,'Choisis Taulio puis Nazar.');attack(1,'Le 1 de Taulio donne une puissance physique.');accept('Garde la face de soutien.');grant('grantPhysical',0,1,'Donne la puissance à Lok.');add('continuePhysical',[],'Rejoins la prochaine action des Compagnons.');engage(1,0,'Choisis Lok puis Nazar.');attack(5,'Lance une attaque physique de Lok.');accept('Garde le jet : +60 physique, charge consommée.');defend(6,'Résous la défense.');
+        engage(0,0,'Choisis Taulio puis Nazar.');attack(1,'Le 1 de Taulio donne une puissance physique.');accept('Garde la face de soutien.');grant('grantPhysical',0,1,'Donne la puissance à Lok.');add('continuePhysical',[],'Rejoins la prochaine action des Compagnons.');engage(1,0,'Choisis Lok puis Nazar.');attack(5,'Lok porte un assaut physique.');accept('Conserve l’élan : +60 physique, charge consommée.');defend(6,'Résous la défense.');
         conclusion='Potion et puissance sont deux charges distinctes : +60 magique ou +60 physique, jamais les deux sur une même attaque. Les relances abandonnées ne les consomment pas.';
       }else if(id==='heart'){
         intro='Kaylis confie un cœur à Lok. Zviri possède une face Mort : elle ignore les scores, mais pas l’Esquive ni le Reraise.';
@@ -127,30 +127,30 @@
         conclusion='Lok reste à sa place et le cœur disparaît. Aucun kill, aucun remplacement. Le Reraise n’empile pas de cœurs ; il peut sauver une seule fois par charge.';
       }else if(id==='dodge'){
         intro='Une face spéciale n’est jamais un zéro numérique. Zviri peut esquiver ; Momo possède aussi une face DEF Relance.';
-        engage(1,1,'Choisis Lok puis Zviri.');attack(6,'Lance une attaque forte.');accept('Garde le jet.');defend(6,'Zviri obtient Esquive : l’attaque est annulée.');add('next',[],'Passe à l’action adverse.');engage(1,2,'Choisis Zviri puis Momo.');attack(5,'Lance une attaque numérique.');accept('Garde le jet.');defend(4,'Momo obtient Relance en DEF : un nouveau jet est nécessaire.');defend(6,'Relance immédiatement la DEF.');
+        engage(1,1,'Choisis Lok puis Zviri.');attack(6,'Lok porte l’assaut.');accept('Conserve l’élan.');defend(6,'Zviri obtient Esquive : l’attaque est annulée.');add('next',[],'Passe à l’action adverse.');engage(1,2,'Choisis Zviri puis Momo.');attack(5,'Zviri tente un assaut numérique.');accept('Conserve l’élan.');defend(4,'Momo obtient Relance en DEF : un nouveau résultat est nécessaire.');defend(6,'Relance immédiatement la DEF.');
         conclusion='Esquive annule même Mort. Une face DEF Relance se relance immédiatement sans éclat et sans trèfle. Le duel ne se termine qu’une fois sa défense résolue.';
       }else if(id==='momo'){
         s=base(1);killSlot(s,1,0);advance(s);killSlot(s,1,0);advance(s);toSide(s,1);
         intro='Les deux combattants du poste de Tank sont tombés. Les Compagnons sont quatre contre cinq. Momo porte la Boîte des Petits Bonheurs, une relique distincte de sa Flûte.';
-        engage(1,2,'Choisis Zviri puis Momo comme cible.');attack(5,'Lance une attaque numérique hostile.');accept('Garde le jet : la Boîte offre ses trèfles avant la défense.');defend(6,'Résous la défense de Momo.');
+        engage(1,2,'Choisis Zviri puis Momo comme cible.');attack(5,'Zviri porte l’assaut.');accept('Conserve l’élan : la Boîte offre ses trèfles avant la défense.');defend(6,'Résous la défense de Momo.');
         conclusion='Les autres alliés actifs sans trèfle reçoivent une charge. Momo et la réserve sont exclus ; les trèfles existants ne sont pas rafraîchis. Une activation par match, seulement si un destinataire existe.';
       }else if(id==='captain'){
         intro='Balmhyr et Lok partagent Durane et Nain. Le capitaine ajoute +10 ATK à sa faction et +10 DEF à sa race tant qu’un autre allié actif partage ce lien.';
-        engage(1,0,'Choisis Lok puis Nazar.');attack(5,'Lance l’ATK de Lok.');accept('Garde ce jet.');defend(6,'Affiche le calcul et le commandement de Balmhyr.');
+        engage(1,0,'Choisis Lok puis Nazar.');attack(5,'Lok porte l’assaut.');accept('Conserve l’élan.');defend(6,'Affiche le calcul et le commandement de Balmhyr.');
         conclusion='La faction compte en ATK, la race en DEF : 1 à 5 alliés donnent +0, +10, +20, +30, +40. Le capitaine ajoute un seul +10 par lien. Réserve et morts ne comptent pas ; sa mort définitive retire le commandement.';
       }else if(id==='arena'){
         s=base(0,'arena');intro='Le lieu est choisi avant le match et ne change plus. Dans la décharge de Chroma, Momo reçoit +15 ATK pour son cristal Electro, plus +10 ATK / +10 DEF pour son affinité personnelle.';
-        engage(2,0,'Choisis Momo puis Nazar.');attack(5,'Lance une attaque magique de Momo.');accept('Garde le jet.');defend(6,'Observe la contribution du terrain.');
+        engage(2,0,'Choisis Momo puis Nazar.');attack(5,'Momo porte un assaut magique.');accept('Conserve l’élan.');defend(6,'Observe la contribution du terrain.');
         conclusion='Le terrain est commun aux deux camps. Son maximum est +25 ATK / +10 DEF ; il modifie les scores numériques, jamais Mort, Esquive ou une face de soutien.';
       }else if(id==='materia'){
         s=base(1,'materia');killSlot(s,1,0);advance(s);killSlot(s,1,0);advance(s);toSide(s,1);
         intro='Aeris remplace Kaylis dans cet exercice. Elle porte la Materia blanche. Son équipe est en infériorité avant le duel ; sa disparition définitive peut transmettre un cœur.';
-        engage(1,4,'Choisis Zviri puis Aeris.');attack(4,'Zviri obtient Mort.');accept('Garde le jet.');defend(1,'Aeris n’a pas de cœur : son élimination est définitive.');grant('grantEquipment',0,1,'Choisis Lok comme bénéficiaire de la Materia.');
-        conclusion='La Materia ne ressuscite pas Aeris : elle donne un Reraise à un autre allié actif sans cœur. Ce choix doit être fait avant Tour suivant. Une activation par match ; un Reraise qui aurait sauvé Aeris empêche ce déclenchement.';
+        engage(1,4,'Choisis Zviri puis Aeris.');attack(4,'Zviri obtient Mort.');accept('Conserve l’élan.');defend(1,'Aeris n’a pas de cœur : son élimination est définitive.');grant('grantEquipment',0,1,'Choisis Lok comme bénéficiaire de la Materia.');
+        conclusion='La Materia ne ressuscite pas Aeris : elle donne un Reraise à un autre allié actif sans cœur. Ce choix doit être fait avant de poursuivre le combat. Une activation par match ; un Reraise qui aurait sauvé Aeris empêche ce déclenchement.';
       }else if(id==='pod'){
         s=base(1,'pod');intro='2B prend la place de Lok et porte le Pod 042. Survivre à une attaque numérique possédant un avantage d’arme, cristal, faction ou terrain prépare une riposte contre son auteur précis.';
-        engage(1,1,'Choisis Zviri puis 2B.');attack(2,'Lance une attaque avec avantage de cristal.');accept('Garde ce jet.');defend(6,'2B survit et son Pod mémorise Zviri.');add('next',[],'Les Compagnons jouent.');engage(1,1,'Choisis 2B puis la même Zviri.');attack(3,'Lance une attaque numérique contre la cible mémorisée.');accept('Conserve le jet : le Pod ajoute +60 ATK.');defend(5,'Résous la riposte.');
-        conclusion='La riposte est consommée même si la cible esquive. Un autre adversaire, Mort, un soutien ou un jet abandonné ne la consomme pas. La mort définitive de la cible invalide le marquage ; son remplaçant ne l’hérite jamais.';
+        engage(1,1,'Choisis Zviri puis 2B.');attack(2,'Zviri profite de son avantage de cristal.');accept('Conserve l’élan.');defend(6,'2B survit et son Pod mémorise Zviri.');add('next',[],'Les Compagnons jouent.');engage(1,1,'Choisis 2B puis la même Zviri.');attack(3,'2B porte l’assaut contre la cible mémorisée.');accept('Conserve l’élan : le Pod ajoute +60 ATK.');defend(5,'Résous la riposte.');
+        conclusion='La riposte est consommée même si la cible esquive. Un autre adversaire, Mort, un soutien ou un résultat abandonné ne la consomme pas. La mort définitive de la cible invalide le marquage ; son remplaçant ne l’hérite jamais.';
       }else if(id==='finale'){
         s=base();let guard=0;
         while(guard++<200){

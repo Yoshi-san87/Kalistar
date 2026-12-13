@@ -58,6 +58,7 @@ function contextFor(data) {
     KalistarPositions: require('./positions.js'), KalistarAI: require('./ai-strategies.js'),
     KalistarPerformanceIndex: require('./performance-index.js'), KalistarMatchMetrics: require('./match-metrics.js'),
     KalistarTrophies: require('./trophies.js'), KalistarBattleReport: require('./battle-report.js'),
+    KalistarDuelDecisions: require('./duel-decisions.js'),
     KalistarUltimateUI: {canTarget: () => false, modifiers: () => [], total: () => 0},
     KalistarEquipment: require('./equipment.js'), KalistarWeapons: require('./weapons.js'),
     KalistarEquipmentFX: {art: w => w.art, mountDetail() {}},
@@ -78,8 +79,8 @@ function contextFor(data) {
   const end = app.indexOf('  if(connectedAccess){cloudPlayer=');
   vm.runInContext(app.slice(start, end), ctx, {filename: 'app.js:combat-context'});
   for (const name of ['bonusDetails', 'showDetail', 'arenaRule', 'matchArenaSummary', 'buffs', 'traitBadge', 'reserveTrait',
-    'canDeployReserve', 'arenaCardPrompt', 'board', 'sideHeading', 'dice', 'consoleParticipants', 'syncConsole', 'recapRow',
-    'equipmentRows', 'detailEquipment', 'syncDetailEquipment', 'equippedCard', 'scoreTotals', 'previewRecap', 'duelRecap',
+    'canDeployReserve', 'arenaCardPrompt', 'supportDecision', 'board', 'sideHeading', 'dice', 'consoleParticipants', 'syncConsole', 'recapRow',
+    'equipmentRows', 'detailEquipment', 'syncDetailEquipment', 'equippedCard', 'scoreTotals', 'compactRecap', 'previewRecap', 'duelRecap',
     'duelAction', 'consoleBody', 'reserveZone', 'replacementSlot', 'weaponMatchupGrid', 'showCombatReference', 'arena', 'showArchive', 'createGame'])
     vm.runInContext(functionSource(name), ctx, {filename: 'app.js:' + name});
   vm.runInContext(fs.readFileSync(path.join(__dirname, 'match-report.js'), 'utf8'), ctx, {filename: 'match-report.js'});
