@@ -88,6 +88,7 @@ async function geometry(page){
     const footer=document.querySelector('.cb-footer'),fb=footer?rect(footer):null;
     return {book,viewport:{width:innerWidth,height:innerHeight,dpr:devicePixelRatio},album:rect(album),work:wb,stage,contentRatio:stage.width/stage.height,single,expectedSingle,physicalRows:allRows.map(r=>r.count),
       footer:fb?{box:fb,inside:album.contains(footer),bottomCenter:(fb.top+fb.height/2-book.paint.top)/book.paint.height}:null,pageMaterial:style(document.querySelector('.cb-page')).backgroundImage,
+      desk:{image:ws.backgroundImage,size:ws.backgroundSize,repeat:ws.backgroundRepeat,animation:ws.animationName},
       leaves:leaves.map(n=>{const rows=[];for(const pocket of n.querySelectorAll('.cb-pocket')){const p=rect(pocket);let row=rows.find(r=>Math.abs(r.top-p.top)<2);if(!row){row={top:p.top,count:0};rows.push(row);}row.count++;}return {side:n.dataset.leaf,label:n.getAttribute('aria-label'),display:style(n).display,box:rect(n),slots:n.querySelectorAll('.cb-pocket').length,rows:rows.map(r=>r.count)};}),pockets,parents,controls,
       page:document.querySelector('.cb-page-label')?.textContent.trim(),canvas:album.querySelectorAll('canvas').length};
   },book);
@@ -144,6 +145,7 @@ async function main(){
     if(!r.footer||!r.footer.inside||!within(r.footer.box,r.book.paint))fail(name,'footer-outside-book',r.footer,index);
     if(r.footer){const gap=r.footer.box.top-Math.max(...r.pockets.map(n=>n.pocket.bottom)),expectedCenter=Math.min(r.single?.94:.86,1-22/r.book.paint.height),delta=Math.abs(r.footer.bottomCenter-expectedCenter)*r.book.paint.height;if(gap<7)fail(name,'slot-footer-gap-below-eight-pixels',{gap,footer:r.footer.box,slots:r.pockets.map(n=>n.pocket)},index);if(delta>1)fail(name,'footer-center-not-on-adaptive-paper',{actual:r.footer.bottomCenter,expected:expectedCenter,deltaPixels:delta,bookHeight:r.book.paint.height},index);}
     if(/hud-material/.test(r.pageMaterial))fail(name,'obsolete-hud-material',r.pageMaterial,index);
+    if(!r.desk.image.includes('/assets/album/collector-desk-v1.webp')||r.desk.size!=='cover'||r.desk.repeat!=='no-repeat'||r.desk.animation!=='none')fail(name,'desk-background-contract',r.desk,index);
     for(const item of r.pockets){
       if(!item.visible||!item.imageFits||!item.captionFits)fail(name,'pocket-or-content-clipped',item,index);
       if(!item.empty){
@@ -298,6 +300,13 @@ async function main(){
         return route.continue();
       });
       await page.goto(base+'/jeu/#collection');await page.locator('[data-startup-enter]:enabled').click({timeout:90000});await page.waitForFunction(()=>window.KALISTAR_READY,{},{timeout:90000});await page.evaluate(()=>document.fonts.ready);
+      const desk=await page.locator('.cb-workbench').evaluate(async node=>{
+        const match=getComputedStyle(node).backgroundImage.match(/url\(["']?([^"')]+)["']?\)/);
+        if(!match)throw Error('Missing Collection desk bitmap');
+        const image=new Image();image.src=match[1];await image.decode();
+        return {width:image.naturalWidth,height:image.naturalHeight};
+      });
+      assert.deepEqual(desk,{width:1672,height:941},'approved desk decodes in the browser');
       const before=await page.evaluate(()=>JSON.stringify({data:KALISTAR_DATA,owned:KALISTAR_DB.registry.owned(KALISTAR_ACTIVE_USER).slice().sort((a,b)=>a.id.localeCompare(b.id)),matches:KALISTAR_DB.registry.matches(KALISTAR_ACTIVE_USER),game:Object.fromEntries(Object.keys(localStorage).filter(k=>/(?:^|\.)game$/.test(k)).sort().map(k=>[k,localStorage.getItem(k)]))}));
       for(const p of list){
         if(!p.inDomain){runs.push({...p,status:'below-minimum-css',note:'Diagnostic boundary, not an acceptance pass. Test the 320x360 CSS minimum separately.'});continue;}

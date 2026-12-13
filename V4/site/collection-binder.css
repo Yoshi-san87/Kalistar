@@ -54,7 +54,7 @@ body.collection-view #app { flex:1 1 0;width:100%;min-height:0;min-width:0;max-w
 .cb-toolbar>.cb-icon { border-color:transparent;background:transparent; }
 .cb-page .cb-back { border:0;background:transparent;color:#e8d0a4;font-family:var(--kalistar-display,Georgia,serif); }
 .cb-reader-count { margin-left:auto;color:var(--cb-muted);font-size:11px; }
-.cb-workbench { grid-column:1/-1;grid-row:2;container:album-stage / size;display:grid;place-items:center;min-width:0;min-height:0;padding:8px 12px;overflow:clip;touch-action:pan-y pinch-zoom; }
+.cb-workbench { grid-column:1/-1;grid-row:2;container:album-stage / size;display:grid;place-items:center;min-width:0;min-height:0;padding:8px 12px;overflow:clip;touch-action:pan-y pinch-zoom;background:#112016 url('assets/album/collector-desk-v1.webp') center/cover no-repeat; }
 .cb-album {
   --cb-text:#202f26;--cb-muted:#27372b;--cb-jade:#1b6352;--cb-line:#46563c60;--cb-paper:#ada68f;--cb-book-ratio:2;--cb-footer-y:86%;--cb-single-leaf:0;
   position:relative;isolation:isolate;container:album-book / size;width:min(100cqw,calc(100cqh * var(--cb-book-ratio)),2200px);height:auto;aspect-ratio:var(--cb-book-ratio);margin:0;min-width:0;min-height:0;

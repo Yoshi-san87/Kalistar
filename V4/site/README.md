@@ -220,6 +220,10 @@ La couche historique `collection-pedestal.css` reste preservee mais n'est plus
 chargee par index.html. Aucun override Collection dans mobile.css ou les CSS
 statistiques/equipements. Les nouveaux albums alpha v2 sous `assets/album/`
 reprennent les matieres de la proposition ; aucun fond rectangulaire opaque.
+Le workbench pose cet album sur un cuir vert statique approuve, partage entre
+galerie et lecteur. Un seul WebP de 225 Kio, en cover, sans calque anime ni
+nouvelle mesure de mise en page. Provenance :
+[fond du collectionneur](../revisions/2026-12-13-collection-desk/README.md).
 La pochette utilise un contour CSS fin, sans le cadre blanc v1. Les noms connus
 sont imprimes dans le PNG et restent aussi accessibles en DOM ; les inconnus
 gardent leur nom visible sur le dos. Le HUD n'etire plus de cadre bitmap autour

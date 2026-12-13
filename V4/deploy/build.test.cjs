@@ -134,6 +134,21 @@ test('Collection publishes its ratio-locked alpha albums and preserves native ca
   assert.doesNotMatch(mobile, /background-size: 200% 112%/);
   assert.doesNotMatch(story, /collection-astralia-planisphere/);
 });
+test('Collection uses the approved lightweight desk only behind the album', async () => {
+  const asset=JSON.parse(fs.readFileSync(path.join(__dirname,'../revisions/2026-12-13-collection-desk/asset.json'),'utf8'));
+  const bytes=fs.readFileSync(path.resolve(__dirname,'../..',asset.target));
+  const {files}=await plan();
+  assert(files.some(file=>file.source===asset.target),'approved background is in the frozen publication');
+  assert.equal(bytes.length,asset.bytes);
+  assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),asset.sha256);
+  assert(bytes.length<250*1024,'static desk stays below 250 KiB');
+  const css=fs.readFileSync(path.join(__dirname,'../site/collection-binder.css'),'utf8');
+  const workbench=css.match(/\.cb-workbench \{([^}]+)\}/)?.[1];
+  assert.match(workbench,/background:#112016 url\('assets\/album\/collector-desk-v1\.webp'\) center\/cover no-repeat;/);
+  assert.doesNotMatch(workbench,/animation:|filter:|transform:|background-attachment:/);
+  assert.equal(css.split('collector-desk-v1.webp').length-1,1,'one background shared by gallery and reader');
+});
+
 test('static release versions stylesheet and script URLs together', () => {
   const html = '<link rel="stylesheet" href="story-reader.css"><script defer src="boot.js"></script><img src="logo.webp">';
   const versioned = versionStaticAssets(html, 'f862a26');
@@ -147,9 +162,9 @@ test('static release versions stylesheet and script URLs together', () => {
 test('application version matches in desktop and phone headers', () => {
   const html = fs.readFileSync(path.join(__dirname, '../site/index.html'), 'utf8');
   const css = fs.readFileSync(path.join(__dirname, '../site/v4.css'), 'utf8');
-  assert.match(html, /<title>Kalistar V4\.7\.37/);
-  assert.match(html, /<span class="edition">VERSION 4\.7\.37<\/span>/);
-  assert.ok(css.includes("content:'V4.7.37'"));
+  assert.match(html, /<title>Kalistar V4\.7\.38/);
+  assert.match(html, /<span class="edition">VERSION 4\.7\.38<\/span>/);
+  assert.ok(css.includes("content:'V4.7.38'"));
 });
 test('hosting adapter supports local, project Pages and saved canonical image paths', () => {
   const script = fs.readFileSync(path.join(__dirname, '../site/site-config.js'), 'utf8');
