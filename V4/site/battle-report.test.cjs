@@ -6,6 +6,19 @@ const units=side=>Array.from({length:10},(_,i)=>({uid:side+'-'+i,cardId:'same-mo
 function state(events=[],partial=false){return {phase:'over',round:12,turn:1,mode:'local',initiative:{first:0},players:[0,1].map(side=>({board:units(side).slice(0,5),reserve:units(side).slice(5),dead:[]})),match:{fromRound:partial?4:1,partial,events}};}
 const event=(round,side,kill=true,extra={})=>({round,attacker:side+'-0',target:(1-side)+'-1',kill,attack:184,defense:150,magic:false,...extra});
 const options={player:side=>'Team '+side,name:u=>'<'+u.uid+'>',identity:(u,role)=>`<button class="${role}" data-uid="${u.uid}">${u.instanceId}</button>`};
+test('a comeback requires a three-point deficit and a genuine return within one',()=>{
+  const run=sides=>state(sides.map((side,i)=>event(i+1,side)));
+  assert.equal(Battle.model(run([1,1,0,0])).highlight,null);
+  const s=run([1,1,1,1,0,0,0,1,0,0,0]);
+  const report=Battle.model(s);
+  assert.deepEqual(report.kills.filter(k=>k.comeback).map(k=>[k.index,k.comeback]),[[6,4]]);
+  assert.equal(report.highlight.index,6);
+  assert.equal(Battle.model(run([0,0,0,1,1])).highlight.side,1);
+  assert.equal(Battle.model(state(s.match.events,true)).highlight,null);
+  assert.match(Battle.render(s,options),/data-battle-selection="6"/);
+  assert.match(Battle.render({...s,phase:'result'},options),/data-battle-selection="10"/);
+  assert.match(Battle.render(s,{...options,selected:0}),/data-battle-selection="0"/);
+});
 function step(E,s){
   if(s.phase==='initiative')E.rollInitiative(s);else if(s.phase==='choose')E.lock(s,...E.aiChoice(s));
   else if(s.phase==='attack')E.rollAttack(s);else if(s.phase==='kalistel')E.acceptAttack(s);else if(s.phase==='defense')E.rollDefense(s);

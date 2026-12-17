@@ -18,7 +18,14 @@ test('scores remain actual opposing casualties with an accessible named opponent
 test('the phone retains a compact 110px scoreboard below the timeline',()=>{
   assert(css.includes('width:110px;height:48px;min-height:48px'));
   assert(css.includes('.has-turn-timeline .arena-toolbar .match-scoreboard{top:46px;}'));
-  assert(css.includes('font-variant-numeric:tabular-nums'));assert(!css.includes('animation:'));
+  assert(css.includes('font-variant-numeric:tabular-nums'));
+});
+test('only a comeback animates the score, without loops or forced motion',()=>{
+  const motion=css.slice(css.indexOf('@media(prefers-reduced-motion:no-preference)'),css.indexOf('@media(min-width:951px)'));
+  assert(motion.includes('animation:rally-score'));
+  assert(!motion.includes('infinite'));
+  assert(!css.replace(motion,'').includes('animation:'));
+  for(const match of motion.matchAll(/([^{}]+)\{[^{}]*animation:/g))assert(match[1].includes('[data-comeback]'));
 });
 test('Maintenant is removed without losing the current-turn status announcement',()=>{
   const render=app.slice(app.indexOf('function turnTimeline()'),app.indexOf('function weaponMatchupGrid('));

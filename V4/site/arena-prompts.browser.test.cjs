@@ -64,7 +64,10 @@ async function main(){
       const physical=choices.find(s=>s.phase==='physical'&&s.turn===0)||choices[0];
       for(const state of [...new Set([physical,...choices.slice(0,3)])]){
         await load(state);const prompts=await page.locator('[data-arena-prompt=support]').evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.side)));
-        assert.equal(prompts.length,state.players[state.turn].board.filter(Boolean).length);
+        const allies=state.players[state.turn].board.filter(Boolean),key=await page.evaluate(()=>KalistarDuelDecisions.support[document.querySelector('.duel-console').dataset.phase].key);
+        const fresh=allies.filter(unit=>!unit[key]);
+        assert.equal(prompts.length,fresh.length||allies.length);
+        assert.equal(await page.locator('[data-decision-target=held]>.slot-card:disabled').count(),fresh.length?allies.length-fresh.length:0);
         assert(prompts.every(side=>side===state.turn),'only real friendly support recipients are prompted');
         const field=page.locator('.battlefield[data-support-choice]'),source=field.locator('[data-decision-source]');
         assert.equal(await source.getAttribute('data-unit'),state.duel.attacker);
@@ -98,6 +101,44 @@ async function main(){
       await page.screenshot({path:path.join(out,name+'-reduced.png')});
       await load(Object.values(states).find(s=>s.phase==='over'));assert.equal(await page.locator('[data-arena-prompt]').count(),0);
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+      if(name==='desktop'||name==='razr'){
+        const charged=structuredClone(choices.find(s=>s.players[s.turn].board.filter(Boolean).length>=2));
+        const key=await page.evaluate(phase=>KalistarDuelDecisions.support[phase].key,charged.phase);
+        const allies=charged.players[charged.turn].board.filter(Boolean),value=['mana','ward','physical'].includes(key)?60:true;
+        allies[0][key]=value;
+        await load(charged);
+        assert(await page.locator('.slot-card:disabled .decision-seal--held').first().isVisible());
+        assert.equal(await page.locator('.slot-card[data-arena-prompt] .decision-seal--held').count(),0);
+        await page.screenshot({path:path.join(out,name+'-held.png')});
+        for(const unit of allies)unit[key]=value;
+        await load(charged);
+        const covered=page.locator('[data-decision-target=held]>.slot-card:enabled');
+        assert.equal(await covered.count(),allies.length,'a covered team can still finish the choice');
+        await covered.first().click();await page.locator('.duel-actions [data-action=next]').waitFor({timeout:7000});
+        const freeze=hidden=>page.evaluate(h=>{window.qaHidden=h;document.dispatchEvent(new Event('visibilitychange'));},hidden);
+        const menu=page.locator('.arena-toolbar [data-action=arena-menu]:visible'),pace=page.locator('[data-action=duel-pace]');
+        const close=async()=>{await page.keyboard.press('Escape');await page.locator('#mobile-dialog[open]').waitFor({state:'hidden'});};
+        await load(states['choose-0']);
+        await menu.click();assert.equal(await pace.getAttribute('aria-checked'),'false');
+        await pace.click();assert.equal(await pace.getAttribute('aria-checked'),'true');
+        await page.screenshot({path:path.join(out,name+'-pace.png')});
+        await close();await freeze(false);
+        await first.click({position:{x:8,y:12}});
+        await page.locator('[data-arena-prompt=target]').first().click({position:{x:8,y:12}});
+        await button.click();
+        await page.locator('[data-action=accept-attack]:enabled').waitFor({timeout:8500});
+        assert(await page.locator('.kalistel-control:enabled>.lucide').isVisible());
+        await page.screenshot({path:path.join(out,name+'-choice.png')});
+        await load(states['result-0']);
+        await freeze(false);
+        assert.equal(await page.locator('[data-paced]').count(),0,'restored results wait for the player');
+        await menu.click();assert.equal(await pace.getAttribute('aria-checked'),'true','setting survives reload');
+        await pace.click();await pace.click();
+        await page.waitForTimeout(2400);
+        assert.equal(await page.locator('.duel-console').getAttribute('data-phase'),'result','menu suspends auto-advance');
+        await close();
+        await page.waitForFunction(()=>document.querySelector('.duel-console')?.dataset.phase!=='result',null,{timeout:6000});
+      }
       checks.push({name,selection:true,geometry:true,buttons:true,AI:true,support:true,reduced:true});await context.close();
     }
     assert.deepEqual(errors,[]);fs.writeFileSync(path.join(out,'results.json'),JSON.stringify({passed:true,checks,errors},null,2)+'\n');console.log(JSON.stringify({passed:true,checks}));

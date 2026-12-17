@@ -12,5 +12,9 @@
   });
   const symbol=name=>name==='kalistel'?'<img class="decision-kalistel" src="assets/navigation/kalistel-rainbow-v2.webp" alt="" draggable="false">':`<i data-lucide="${name}" aria-hidden="true"></i>`;
   const seal=(kind,art)=>`<span class="decision-seal decision-seal--${kind}" aria-hidden="true"><span>${art}</span></span>`;
-  return Object.freeze({actions,support,symbol,seal});
+  function pace(state,terminal){
+    if(state.phase==='attack'&&!(state.mode==='ai'&&state.turn===1)&&!state.duel.attackRolls.length)return 850;
+    return state.phase==='result'&&!terminal?2200:0;
+  }
+  return Object.freeze({actions,support,symbol,seal,pace});
 });

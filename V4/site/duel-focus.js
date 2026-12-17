@@ -3,6 +3,7 @@
   let boards=[],observer=null,previous=new Map(),unsubscribe=null,activation=null,layoutSize='';
   const animations=new Set(),motion=matchMedia('(prefers-reduced-motion:reduce)');
   const phone=matchMedia('(max-width:699px), (pointer:coarse) and (max-width:1100px) and (max-height:500px)');
+  const playerBesideDock=matchMedia('(max-width:699px)');
   // Native crystal centre (448,1195), minus the shared (50,50) media crop, in 797x1388.
   const crystalAnchor=Object.freeze({x:398/797,y:1145/1388});
   const waiting=new Set();
@@ -27,21 +28,25 @@
     for(const animation of animations)animation.cancel();animations.clear();boards=[];
   }
   function layout(){
+    const dockTop=playerBesideDock.matches?document.querySelector('.arena-reference-dock')?.getBoundingClientRect().top:null;
     for(const board of boards){
       const selected=board.querySelector('.challenger'),slots=[...board.querySelectorAll('.slot')],side=Number(board.dataset.player),w=board.clientWidth,h=board.clientHeight;
       if(!w||!h)continue;
       board.classList.toggle('has-challenger',!!selected);
+      // Only the right-hand bench stops above the dock on portrait phones.
+      const benchBottom=selected&&side===0&&dockTop!=null?dockTop-board.getBoundingClientRect().top-6:null;
       let index=0;
       for(const node of slots){
         const cw=node.offsetWidth,ch=node.offsetHeight;let scale=1,dx=0,dy=0,opacity=1;
         if(selected&&phone.matches){
           // Keep the upper corners free for score/menu or player resources/action.
-          const chosen=node===selected,supportHeight=Math.min((h-102)/2,(w*.24-14)/.57420749);
-          scale=chosen?Math.min((h-74)/ch,w*.43/cw):supportHeight/ch;
+          const chosen=node===selected,benchTop=benchBottom===null?78:72,benchGap=12;
+          const supportHeight=Math.max(1,Math.min(benchBottom===null?(h-102)/2:(benchBottom-benchTop-benchGap)/2,(w*.24-14)/.57420749));
+          scale=chosen?Math.min((h-(benchBottom===null?74:78))/ch,w*.43/cw):supportHeight/ch;
           opacity=1;
           const column=index%2,row=Math.floor(index/2);
           const x=chosen?w*(side ? .77 : .23):w*(side ? .12+column*.24 : .64+column*.24);
-          const y=chosen?(h+44)/2:78+supportHeight/2+row*(supportHeight+12);
+          const y=chosen?(h+(benchBottom===null?44:64))/2:benchTop+supportHeight/2+row*(supportHeight+benchGap);
           dx=x-(node.offsetLeft+cw/2);dy=y-(node.offsetTop+ch/2);
           if(!chosen)index++;
         }else if(selected){

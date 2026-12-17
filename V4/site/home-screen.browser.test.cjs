@@ -42,6 +42,25 @@ async function geometry(page,profile){
   }
   return actual;
 }
+async function phoneGrid(page,profile){
+  const rows=await page.evaluate(()=>{
+    const bounds=n=>n.getBoundingClientRect();
+    const row=(selector,label)=>[...document.querySelectorAll(selector)].filter(n=>n.clientWidth).map(n=>{
+      const box=bounds(n),icon=bounds(n.firstElementChild);
+      const text=bounds([...n.querySelectorAll(label)].find(el=>el.getBoundingClientRect().width));
+      const hit=document.elementFromPoint(box.x+box.width/2,box.y+box.height/2);
+      return {width:box.width,top:box.top,baseline:text.bottom,reachable:n.contains(hit),
+        inside:icon.top>=box.top-1&&icon.bottom<=box.bottom+1&&text.bottom<=box.bottom+1&&Math.abs(icon.x+icon.width/2-box.x-box.width/2)<2};
+    });
+    return [row('.main-nav button',':scope>span:not(.kalistar-sigil)'),row('.home-portals>button',':scope>span:last-of-type'),row('.home-explore button',':scope>span')];
+  });
+  assert.deepEqual(rows.map(r=>r.length),[5,4,3],profile.name+' phone commands');
+  assert(rows[2].every(c=>c.baseline<=rows[0][0].top),profile.name+' universe labels fully above the dock');
+  for(const row of rows){
+    assert(row.every(c=>c.inside&&c.reachable&&Math.abs(c.width-row[0].width)<1&&Math.abs(c.baseline-row[0].baseline)<2),profile.name+' aligned and reachable '+JSON.stringify(row));
+  }
+  return rows.map(row=>row[0].top);
+}
 async function main(){
   fs.mkdirSync(output,{recursive:true});const browser=await chromium.launch({channel:'chrome',headless:true}),results=[];
   try{
@@ -57,12 +76,22 @@ async function main(){
       page.on('pageerror',error=>errors.push(error.message));page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
       await page.goto(base);await page.locator('[data-startup-enter]').click();await ready(page);await page.waitForTimeout(profile.reduced?80:1600);
       const layout=await geometry(page,profile);
+      const grid=profile.mobile&&profile.width<700?await phoneGrid(page,profile):null;
       assert.equal(await page.locator('.home-portals>button').count(),4);
+      assert.equal(await page.locator('.home-adventure strong').textContent(),'Story');
+      assert.match(await page.locator('.home-play strong').innerText(),/arène|reprendre/i);
+      const [story,arena]=await page.locator('.home-adventure,.home-play').evaluateAll(nodes=>nodes.map(node=>{
+        const rect=node.getBoundingClientRect(),label=node.querySelector('strong');
+        return {y:rect.top,height:rect.height,lines:Math.round(label.offsetHeight/parseFloat(getComputedStyle(label).lineHeight))};
+      }));
+      assert.equal(story.y,arena.y);assert.equal(story.height,arena.height);
+      assert.equal(story.lines,1);assert.equal(arena.lines,1);
       assert.equal(await page.locator('.home-satellite').count(),2);
       await page.screenshot({path:path.join(output,profile.name+'.png')});
       const first=await page.locator('.home-card').getAttribute('data-home-detail');
       await page.locator('[data-home-control=next]').click();await ready(page);
       assert.notEqual(await page.locator('.home-card').getAttribute('data-home-detail'),first);
+      if(grid)assert.deepEqual(await phoneGrid(page,profile),grid,profile.name+' stable rows after changing card');
       assert.equal(await page.locator('[data-home-control=pause]').getAttribute('aria-pressed'),'true');
       await page.locator('[data-home-control=previous]').click();await ready(page);
       assert.equal(await page.locator('.home-card').getAttribute('data-home-detail'),first);
@@ -97,7 +126,7 @@ async function main(){
           if(category!=='collection')assert.equal(await page.locator('[data-equipment-category='+category+']').getAttribute('aria-pressed'),'true');
           await page.locator('.brand').click();await ready(page);
         }
-        for(const [route,selector] of [['decks','.team-page'],['story','.story-library'],['map','.kalistar-map'],['guide','.guide-view']]){
+        for(const [route,selector] of [['decks','.team-page'],['journeys','.jv-view'],['story','.story-library'],['map','.kalistar-map'],['guide','.guide-view']]){
           await page.locator('[data-home-route='+route+']').click();await page.locator(selector).waitFor();
           await page.locator('.brand').click();await ready(page);
         }
@@ -109,16 +138,17 @@ async function main(){
         await page.reload();await page.locator('[data-startup-enter]').click();await ready(page);assert.equal(await page.locator('.home-play-row .home-deck small b').innerText(),'10/10');
       }
       if(profile.name==='razr'){
-        const app=page.locator('#app');assert(await app.evaluate(n=>n.scrollHeight>n.clientHeight),'phone can scroll down to the universe links');
+        const app=page.locator('#app');assert(await app.evaluate(n=>n.scrollHeight<=n.clientHeight+1),'Razr fits all commands above the dock');
         const cdp=await context.newCDPSession(page),box=await page.locator('.home-gallery').boundingBox();
         await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width-25,y:box.y+130}]});
         for(let i=1;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:box.x+box.width-25-i*25,y:box.y+130}]});
         await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await ready(page);
         assert.notEqual(await page.locator('.home-card').getAttribute('data-home-detail'),first,'horizontal touch gesture changes card');
         assert.equal(await page.locator('#detail-dialog[open]').count(),0,'swiping does not accidentally inspect a card');
+        await page.setViewportSize({width:412,height:560});
         const beforeScroll=await app.evaluate(n=>n.scrollTop);
-        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:profile.width-30,y:720}]});
-        for(let i=1;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:profile.width-30,y:720-i*70}]});
+        await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:profile.width-30,y:450}]});
+        for(let i=1;i<=5;i++)await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:profile.width-30,y:450-i*70}]});
         await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await page.waitForTimeout(250);
         assert(await app.evaluate((n,before)=>n.scrollTop>before,beforeScroll),'vertical finger gesture really scrolls Home');
         await page.setViewportSize({width:1007,height:412});await geometry(page,{...profile,name:'razr-resized'});

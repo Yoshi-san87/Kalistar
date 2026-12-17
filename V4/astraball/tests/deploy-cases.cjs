@@ -56,7 +56,7 @@ test('frozen release seeds exactly the Astraball runtime manifest, not authoring
   }
 });
 
-test('Astraball publication plan is exactly the runtime allowlist without local CI media', {timeout: 15000}, async t => {
+test('only the explicit prototype inventory includes the Astraball allowlist without local CI media', {timeout: 15000}, async t => {
   assert.equal(new Set(allowlist).size, allowlist.length);
   for (const relative of allowlist) {
     assert.equal(typeof relative, 'string');
@@ -98,7 +98,10 @@ test('Astraball publication plan is exactly the runtime allowlist without local 
     });
   }
   // Exercise the exported real planner; never build(), which replaces dist/.
-  const {files} = await plan();
+  const player = await plan();
+  assert.ok(!player.files.some(file => file.source.startsWith('V4/astraball/')));
+  assert.ok(!textReads.includes(path.join(base, 'runtime-files.json')));
+  const {files} = await plan({includePrototypes:true});
   assert.ok(textReads.includes(path.join(base, 'runtime-files.json')));
   assert.ok(textReads.includes(path.join(ROOT, 'V4/deploy/runtime-media.json')));
   const published = files.filter(file => file.target.startsWith('jeu/astraball/'));
@@ -254,9 +257,8 @@ test('Atelier denies non-runtime files, source maps and encoded traversal before
   }
 });
 
-test('application navigation opens the standalone Astraball route and provides a return link', () => {
+test('the local prototype can return home without a reciprocal player menu entry', () => {
   const app = fs.readFileSync(path.join(ROOT, 'V4/site/app.js'), 'utf8');
-  assert.match(app, /menuItem\('data-action="astraball"','Astraball','<img class="kalistar-nav-icon" src="astraball\/assets\/balls-v1\/founders\.webp" alt="" width="40" height="40">'/);
-  assert.match(app, /if\s*\(\s*action\s*===\s*['"]astraball['"]\s*\)\s*\{\s*window\.location\.assign\(\s*['"]\/jeu\/astraball\/['"]\s*\);\s*return;/);
+  assert.doesNotMatch(app, /data-action="astraball"|\/jeu\/astraball\//i);
   assert.match(read('index.html'), /<a\b[^>]*href="\/jeu\/#home"/);
 });

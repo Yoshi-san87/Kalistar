@@ -18,6 +18,7 @@ const profiles = [
   {name:'reduced',width:412,height:1007,mobile:true,reduced:true}
 ];
 async function ready(page) {
+  await page.locator('[data-startup-enter]:enabled').click();
   await page.waitForFunction(() => window.KALISTAR_READY);
   await page.evaluate(() => document.fonts.ready);
 }
@@ -36,8 +37,7 @@ async function inspect(page, label) {
       rows:rows.map(b=>({box:box(b),columns:getComputedStyle(b).gridTemplateColumns,
         font:getComputedStyle(b).font,background:getComputedStyle(b).backgroundColor})),
       fragment:d.querySelector('[data-view=journeys] img').getAttribute('src'),
-      astraball:{src:d.querySelector('[data-action=astraball] img').getAttribute('src'),box:box(d.querySelector('[data-action=astraball] img')),
-        alt:d.querySelector('[data-action=astraball] img').alt,svg:d.querySelector('[data-action=astraball] .kalistar-menu-symbol svg')!==null},
+      prototypes:/Astraball|Colis[eé]e/i.test(d.innerText)||!!d.querySelector('[data-action=astraball],[data-action=colisee]'),
       labelled:d.querySelector('#'+d.getAttribute('aria-labelledby'))?.textContent,
       skin:{background:getComputedStyle(d).backgroundImage,border:getComputedStyle(d).borderColor,
         rowFont:getComputedStyle(rows[0]).font,iconWidth:getComputedStyle(rows[0].querySelector('.kalistar-menu-symbol')).width}};
@@ -48,10 +48,7 @@ async function inspect(page, label) {
   const r=layout.dialog;assert(r.x>=0&&r.right<=layout.viewport[0]&&r.y>=0&&r.bottom<=layout.viewport[1],label+': bounded dialog');
   assert(layout.rows.every(r=>r.box.height>=60),label+': comfortable targets');
   assert(layout.fragment.endsWith('kalistel-rainbow-v2.webp'),label+': Fragment uses approved crystal');
-  assert.equal(layout.astraball.src,'astraball/assets/balls-v1/founders.webp',label+': real game ball');
-  assert.equal(layout.astraball.box.width,40,label+': ball fits the shared icon track');
-  assert.equal(layout.astraball.box.height,40,label+': ball remains square');
-  assert.equal(layout.astraball.alt,'');assert.equal(layout.astraball.svg,false,'No generic orbit icon');
+  assert.equal(layout.prototypes,false,label+': no mini-game entries');
   await page.screenshot({path:path.join(out,label+'.png')});
   return layout;
 }
@@ -101,7 +98,7 @@ async function main() {
       const arena=await inspect(page,p.name+'-arena');
       assert.deepEqual(arena.skin,general.skin,p.name+': same visual grammar across both menus');
       assert(arena.scrolls,p.name+': long menu scrolls internally');
-      assert.equal(await page.locator('#mobile-dialog .kalistar-menu-group h3').first().innerText(),'Combat');
+      assert.equal(await page.locator('#mobile-dialog .kalistar-menu-group h3').first().innerText(),'Son');
       assert(await page.locator('#mobile-dialog [data-action=arena-picker]').isDisabled());
       for(const action of ['duel-details','match-stats','journal','reserves','grave','fullscreen','rules','save-game','load-game','new-game'])
         assert.equal(await page.locator('#mobile-dialog [data-action='+action+']').count(),1,action+' retained');

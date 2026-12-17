@@ -19,7 +19,7 @@ async function refresh({initialize=false,add=[]}={}) {
   const selected=new Set(previous?.files.map(f=>f.source)||[]);
   if(initialize)for(const file of execFileSync('git',['ls-files','-z'],{cwd:ROOT,maxBuffer:32*1024**2}).toString().split('\0'))selected.add(file);
   for(const file of add){inside(ROOT,file);selected.add(file);}
-  const proposed=await plan({mediaPolicy:false});
+  const proposed=await plan({mediaPolicy:false,includePrototypes:true});
   const candidates=proposed.files.filter(file=>(file.card||file.source.includes('/assets/'))&&(file.card||selected.has(file.source)));
   for(const file of add)if(!candidates.some(f=>f.source===file))throw Error('Not a public asset: '+file);
   const files=[];

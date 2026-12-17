@@ -74,7 +74,7 @@
   .battlefield .team-right { grid-row: 1; }
   .battlefield .duel-console { grid-row: 2; }
   .battlefield .team-left { grid-row: 3; }
-  /* Only the player's formation yields space to the two fixed reference buttons. */
+  /* The landscape formation stays above the reference dock. */
   .battlefield .team-left { padding-bottom: 56px; }
   .team .side-heading { position: absolute; z-index: 15; width: 96px; min-height: 0; padding: 0; margin: 0; gap: 2px; flex-direction: column; align-items: flex-start; }
   .team-right .side-heading { display: none; }
@@ -85,16 +85,17 @@
   .team .resources button { min-width: 44px; height: 36px; padding: 4px 6px; background: #0c1819d9; }
   .team .resources svg { width: 16px; height: 16px; }
   .team .reserve-zone { display: none; }
-  .battlefield .formation { container-type: size; position: relative; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); gap: 4px; min-width: 0; width: 100%; height: 100%; padding: 0; overflow: clip; }
+  .battlefield .formation { --position-label-height:18px; container-type: size; position: relative; display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); gap: 4px; min-width: 0; width: 100%; height: 100%; padding: 0; overflow: clip; }
   .battlefield .left-cross { grid-template-areas: '. tank .' 'physical middle magic' '. support .'; }
   .battlefield .right-cross { grid-template-areas: '. support .' 'magic middle physical' '. tank .'; }
   .battlefield .formation .slot {
-    --mobile-card-height: calc((100cqh - 54px) / 3);
+    --mobile-card-height: calc((100cqh - 12px) / 3 - var(--position-label-height));
+    --inspect-overhang:8px;
     width: calc(var(--mobile-card-height) * .57420749); min-width: 0; margin: 0; padding: 0; transform: none; align-self: center; justify-self: center;
     display: flex; flex-direction: column; align-items: center; overflow: visible;
   }
   .battlefield .formation :is([data-position="2"],[data-position="4"]) { --mobile-card-height: min(calc((100cqh - 54px) / 3 * 1.45),calc((100cqw / 3 - 20px) / .57420749)); }
-  .slot .position-label { position: static; height: 14px; min-height: 14px; padding: 0; justify-content: center; font-size: 10px; transform: scale(calc(1 / var(--focus-scale,1))); transform-origin: bottom center; }
+  .arena-view .formation .slot .position-label { position: static; height: var(--position-label-height); min-height: var(--position-label-height); padding: 0; justify-content: center; font-size: 10px; transform: scale(calc(1 / var(--focus-scale,1))); transform-origin: bottom center; }
   .slot .position-label span { display: none; }
   .battlefield .slot .slot-card {
     width: 100%; max-width: none;
@@ -103,11 +104,11 @@
   .slot .slot-card img { width: 100%; height: 100%; object-fit: contain; }
   .slot .slot-card.empty { min-height: 0; }
   .battlefield .slot .inspect {
-    position: absolute; top: auto; right: calc(-8px / var(--focus-scale,1)); left: auto; bottom: calc(-4px / var(--focus-scale,1)); display: flex; align-items: center; justify-content: center; width: 32px; height: 32px;
+    position: absolute; top: auto; right: calc(-1 * var(--inspect-overhang) / var(--focus-scale,1)); left: auto; bottom: calc(-4px / var(--focus-scale,1)); display: flex; align-items: center; justify-content: center; width: 32px; height: 32px;
     min-height: 32px; margin: 0; padding: 8px; opacity: 1; transform: scale(calc(1 / var(--focus-scale,1))); transform-origin: bottom right; background: #0d1c1de8; border: 1px solid #c1b69a88; border-radius: 4px;
   }
   @container (max-height:180px) {
-    .battlefield .formation .slot:not(.challenger) .inspect { right:calc(-28px / var(--focus-scale,1)); }
+    .battlefield .formation .slot:not(.challenger) { --inspect-overhang:28px; }
   }
   .slot .slot-buffs, .slot .duel-match-stats { display: none; }
   /* Outside the scaled cards, inside the 64px reserved control strip. */
@@ -218,6 +219,19 @@
   .detail-body .detail-info { padding: 0; min-width: 0; }
   .detail-info .stats-table { width: 100%; table-layout: fixed; font-size: 12px; }
   .detail-info .stats-table td img { max-width: 24px; }
+}
+
+@media (max-width: 699px) {
+  body.arena-view .battlefield .team-left { padding-bottom: 0; }
+  @container (max-height: 220px) {
+    body.arena-view .battlefield .formation .slot:not(.challenger) {
+      --inspect-overhang:clamp(8px,calc((100cqw - 240px) / 2),28px);
+    }
+  }
+  /* The bottom-center P5 and its inspect button fit left of the dock. */
+  body.arena-view .left-cross:not(.has-challenger) [data-position="5"] {
+    max-width:max(20px,calc(100cqw - 2 * (var(--reference-dock-width) + var(--reference-dock-inset) + var(--inspect-overhang) - 2px)));
+  }
 }
 
 @media (pointer:coarse) and (max-width:1100px) and (max-height:500px) {

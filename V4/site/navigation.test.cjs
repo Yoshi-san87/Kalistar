@@ -3,13 +3,11 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),fs=requir
 const root=path.resolve(__dirname,'../..'),read=relative=>fs.readFileSync(path.join(root,relative));
 const proof=JSON.parse(read('V4/revisions/2026-10-03-menu-identity/media-provenance.json'));
 
-test('Astraball menu reuses the registered game ball at the shared icon size',()=>{
-  const source='V4/astraball/assets/balls-v1/founders.webp';
-  const entry=JSON.parse(read('V4/deploy/runtime-media.json')).files.find(item=>item.source===source);
-  assert(entry);assert.equal(crypto.createHash('sha256').update(read(source)).digest('hex'),entry.sha256);
-  const app=read('V4/site/app.js').toString();
-  assert(app.includes('src="astraball/assets/balls-v1/founders.webp" alt="" width="40" height="40"'));
-  assert(!app.includes("menuAction('astraball','orbit'"));
+test('player navigation cannot launch standalone prototypes',()=>{
+  for(const file of ['app.js','index.html','home-screen.js']){
+    const source=read('V4/site/'+file).toString();
+    assert.doesNotMatch(source,/(?:data-(?:view|action|home-route)=["']|action===["']|\/jeu\/)(?:astraball|colisee)/i);
+  }
 });
 test('Guide and Library share the illustrated navigation component and transparent media',()=>{
   const learning=JSON.parse(read('V4/revisions/2026-10-12-learning-menu-icons/media-provenance.json'));
@@ -60,9 +58,9 @@ test('navigation target height does not feed back from the measured masthead hei
 test('arena help retains its safe inset without reserving the hidden phone bar',()=>{
   const css=read('V4/site/combat-reference.css').toString();
   const mobile=read('V4/site/mobile.css').toString();
-  assert(css.includes('bottom: calc(var(--phone-nav,60px) + 12px)'));
+  assert.match(css,/\.arena-reference-dock\s*\{[^}]*position:\s*absolute;[^}]*bottom:\s*var\(--reference-dock-inset\)/);
   assert(mobile.includes('--phone-nav: env(safe-area-inset-bottom,0px)'));
-  assert(css.includes('html:fullscreen .arena-reference-dock { bottom: calc(12px + env(safe-area-inset-bottom,0px))'));
+  assert(mobile.includes('env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)'));
   assert(css.includes('(pointer:coarse) and (max-width:1100px)'));
 });
 

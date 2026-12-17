@@ -57,10 +57,9 @@ le cristal rainbow approuve, pas l'icone de Library. L'entete et la fermeture
 restent visibles pendant le defilement interne, avec Retour et Echap natifs.
 Ne pas recreer de variantes de menu dans mobile.css ou les CSS de parcours.
 
-Le menu propose aussi [Astraball](../astraball/README.md), jeu de sport tactique
-independant sous `/jeu/astraball/`. Sa liste runtime est explicite. Il reutilise
-la connexion et les icones Kalistar, sans charger le moteur de cartes ni modifier
-les collections, recompenses ou sauvegardes du jeu principal.
+Les prototypes Astraball et Colisee restent hors des menus et du build joueur.
+Leurs sources et leurs apercus de developpement restent independants. Le terrain
+Astraball du jeu de cartes et les scenes du roman ne sont pas des mini-jeux.
 
 Les vues publiques sont Home, Collection, Decks, Equipements, Arene,
 Statistiques, Book, Map, Guide, Library, Story et Mon compte. Le serveur local garde en plus

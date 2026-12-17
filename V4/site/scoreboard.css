@@ -19,6 +19,32 @@ body.arena-view .match-scoreboard strong{color:var(--score-color);font:600 29px/
 body.arena-view .match-scoreboard .score-seal{display:grid;justify-items:center;align-content:center;gap:1px;min-width:0;height:48px;}
 body.arena-view .match-scoreboard .score-seal img{display:block;width:24px;height:34px;object-fit:contain;filter:drop-shadow(0 0 3px #95e0db40);}
 body.arena-view .match-scoreboard .score-seal small{font:600 8px/1.2 var(--kalistar-display);color:var(--kui-copper);}
+.match-scoreboard[data-comeback]{--rally:var(--kui-energy);--rally-direction:1;--rally-start:left;}
+.match-scoreboard[data-comeback="1"]{--rally:var(--kui-danger);--rally-direction:-1;--rally-start:right;}
+body.arena-view .match-scoreboard[data-comeback] .is-rallying{border-color:#ffe0a2;}
+.match-scoreboard[data-comeback] .is-rallying::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:2px;background:var(--rally);
+  box-shadow:0 0 6px var(--rally);transform-origin:var(--rally-start);pointer-events:none;
+}
+@media(prefers-reduced-motion:no-preference){
+  .match-scoreboard[data-comeback]::after{
+    content:'';position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(110deg,transparent 32%,var(--rally) 48%,#ffecd1 50%,transparent 64%);
+    animation:rally-sweep 1.35s ease-out both;
+  }
+  .match-scoreboard[data-comeback] .is-rallying::after{animation:rally-line .6s ease-out both;}
+  .match-scoreboard[data-comeback] .score-seal img{animation:rally-crystal 1.3s .15s ease-out;}
+  .match-scoreboard[data-comeback] .score-plate strong{animation:rally-score .8s .23s ease-out;}
+  .match-scoreboard[data-comeback] .is-rallying strong{animation-delay:0s;animation-duration:1.15s;}
+}
+@keyframes rally-line{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes rally-sweep{
+  0%{transform:translateX(calc(-85% * var(--rally-direction)));opacity:0}
+  35%{opacity:.58}
+  100%{transform:translateX(calc(85% * var(--rally-direction)));opacity:0}
+}
+@keyframes rally-crystal{0%,100%{transform:none}28%{transform:scale(1.32)}54%{transform:scale(.95)}68%{transform:scale(1.14)}}
+@keyframes rally-score{0%,100%{transform:none}25%{transform:scale(1.2)}50%{transform:scale(.98)}68%{transform:scale(1.08)}}
 @media(min-width:951px),(min-width:700px) and (min-height:501px){
   body.arena-view .arena-toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);}
   body.arena-view .arena-toolbar>div:first-child{grid-column:1;grid-row:1;min-width:0;}

@@ -9,8 +9,9 @@ const dist = path.resolve(process.env.KALISTAR_DIST || path.join(__dirname, '../
 const out = path.resolve(process.env.KALISTAR_VERIFICATION_DIR || path.join(__dirname, '../../work/qa/performance-20261020/arena'));
 const base = 'https://arena-viewport.invalid';
 const useSource = process.env.KALISTAR_TEST_SOURCE === '1';
-assert(!(useSource && process.env.KALISTAR_DIST), 'Use KALISTAR_DIST for an exact frozen build, or KALISTAR_TEST_SOURCE=1 for local CSS, not both');
-const css = new Set(['arena.css', 'mobile.css', 'navigation.css', 'journey-game.css']);
+assert(!(useSource && process.env.KALISTAR_DIST), 'Use KALISTAR_DIST for an exact frozen build, or KALISTAR_TEST_SOURCE=1 for local files, not both');
+const sourceFiles = new Set(['arena.css', 'mobile.css', 'navigation.css', 'journey-game.css',
+  'combat-reference.css', 'positions.css', 'duel-focus.js']);
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
   '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml',
   '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.mp4': 'video/mp4' };
@@ -21,11 +22,14 @@ const profiles = [
   { name: 'landscape', width: 1007, height: 412, mobile: true },
   { name: 'compact-landscape', width: 844, height: 390, mobile: true },
   { name: 'compact', width: 320, height: 568, mobile: true },
+  { name: 'narrow-tall', width: 320, height: 1007, mobile: true },
   { name: 'razr-safe', width: 412, height: 1007, mobile: true, safe: { top: 24, bottom: 24, left: 0, right: 0 } },
   { name: 'landscape-safe', width: 1007, height: 412, mobile: true, safe: { top: 0, bottom: 16, left: 32, right: 32 } }
 ].filter(p => !process.env.KALISTAR_VIEWPORT_PROFILE || process.env.KALISTAR_VIEWPORT_PROFILE.split(',').includes(p.name));
 const results = [], errors = [];
 async function ready(page) {
+  await page.waitForFunction(() => window.KALISTAR_READY || document.querySelector('[data-startup-enter]:enabled:not([hidden])'));
+  if (!await page.evaluate(() => !!window.KALISTAR_READY)) await page.locator('[data-startup-enter]').click();
   await page.waitForFunction(() => window.KALISTAR_READY);
   if (await page.locator('.li-skip').isVisible()) await page.locator('.li-skip').click();
   await page.locator('.lineup-intro').waitFor({ state: 'detached' });
@@ -59,6 +63,13 @@ async function geometry(page, label) {
       headerVisible: !!document.querySelector('.masthead').getClientRects().length,
       cards: [...document.querySelectorAll('.formation .slot-card')].map(box),
       inspect: [...document.querySelectorAll('.formation .inspect')].map(box),
+      playerBoard: box(document.querySelector('.team-left .formation')),
+      playerTail: box(document.querySelector('.team-left [data-position="5"] .slot-card')),
+      playerTailInspect: box(document.querySelector('.team-left [data-position="5"] .inspect')),
+      dockButtons: [...document.querySelectorAll('.arena-reference-dock button')].filter(n => n.getClientRects().length).map(n => {
+        const r = n.getBoundingClientRect();
+        return n.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) && r.width >= 44 && r.height >= 44;
+      }),
       dock: box(document.querySelector('.arena-reference-dock')),
       console: box(document.querySelector('.duel-console')), finale: !!document.querySelector('.arena-finale'),
       stripVisible: !!document.querySelector('.journey-arena-strip')?.getClientRects().length };
@@ -80,9 +91,21 @@ async function geometry(page, label) {
     for (const r of value.cards) assert(r.x >= -1 && r.right <= value.viewport[0] + 1 && r.y >= -1 && r.bottom <= value.viewport[1] + 1, label + ': card contained');
     assert(value.console.bottom <= value.viewport[1] + 1, label + ': console contained');
     const dock = value.dock;
-    if (dock?.width && dock?.height) for (const r of [...value.cards, ...value.inspect]) {
-      assert(r.right <= dock.x + 1 || r.x >= dock.right - 1 || r.bottom <= dock.y + 1 || r.y >= dock.bottom - 1,
-        label + ': reference dock does not cover a card or its inspection control');
+    if (dock?.width && dock?.height) {
+      assert.deepEqual(value.dockButtons, [true, true], label + ': both reference buttons are reachable');
+      for (const r of [...value.cards, ...value.inspect]) {
+        assert(r.right <= dock.x + 1 || r.x >= dock.right - 1 || r.bottom <= dock.y + 1 || r.y >= dock.bottom - 1,
+          label + ': reference dock does not cover a card or its inspection control');
+      }
+      if (value.viewport[0] <= 699 && label.endsWith('-choose')) {
+        assert(value.playerTail.bottom >= dock.y + 20, label + ': player cards use the space beside the dock');
+        assert(value.playerTail.height > (value.playerBoard.height - 56 - 66) / 3 + 10,
+          label + ': player cards are larger than with a full-width dock gutter');
+        if (value.playerBoard.height <= 220 && value.playerTailInspect) {
+          assert(value.playerTailInspect.x >= value.playerTail.x + value.playerTail.width * .65,
+            label + ': inspection control keeps the small card visible');
+        }
+      }
     }
   }
 }
@@ -99,7 +122,7 @@ async function main() {
         let relative = decodeURIComponent(url.pathname).slice(1);
         if (relative.endsWith('/')) relative += 'index.html';
         const name = path.basename(relative);
-        const source = useSource && relative === 'jeu/' + name && css.has(name);
+        const source = useSource && relative === 'jeu/' + name && sourceFiles.has(name);
         const root = source ? __dirname : dist;
         const file = path.resolve(root, source ? name : relative);
         if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) {
@@ -210,7 +233,7 @@ async function main() {
     }
     assert.deepEqual(errors, []);
     fs.writeFileSync(path.join(out, 'results.json'), JSON.stringify({ passed: true,
-      sourceCSS: useSource ? [...css] : [], runtime: dist, fragment: 'Disposable admin-preview fixture; no cloud progression', results, errors }, null, 2));
+      sourceFiles: useSource ? [...sourceFiles] : [], runtime: dist, fragment: 'Disposable admin-preview fixture; no cloud progression', results, errors }, null, 2));
     console.log(JSON.stringify({ passed: true, profiles: profiles.length, snapshots: results.length, errors }));
   } finally { await browser.close(); }
 }

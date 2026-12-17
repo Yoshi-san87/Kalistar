@@ -35,10 +35,25 @@ test('support presentation follows the real source and eligibility without alter
   const before=JSON.stringify(s),offer=c.supportDecision(s,null);
   assert.equal(offer.source,'1-3');assert.equal(Array.from(offer.targets).join(','),'1-3,1-4','already charged is still legal');
   assert(offer.art.includes('effets/buff_atk'));assert.equal(JSON.stringify(s),before);
+  assert.equal(offer.allHeld,false);
+  const full=structuredClone(s);full.players[1].board[1].physical=60;
+  assert.equal(c.supportDecision(full,null).allHeld,true);
   assert.equal(c.supportDecision({...s,mode:'ai'},null),null,'no prompts for the AI');
   const gift={type:'ultimate',mode:'target',sourceUid:'1-3',targets:['0-0'],weapon:{}};
   assert.equal(c.supportDecision(s,gift).targets.join(','),'0-0','hostile effects use their own engine targets');
   assert.equal(c.supportDecision(s,{...gift,mode:'parity'}),null,'an option is not a card choice');
+});
+test('fast duels never spend crystals, choose a target, skip defense or dismiss the finale',()=>{
+  const {pace}=require('./duel-decisions.js');
+  const s={mode:'ai',turn:0,phase:'attack',duel:{attackRolls:[]}};
+  assert.equal(pace(s,false),850);
+  assert.equal(pace({...s,turn:1},false),0);
+  assert.equal(pace({...s,duel:{attackRolls:[1]}},false),0);
+  assert.equal(pace({...s,phase:'result'},false),2200);
+  assert.equal(pace({...s,phase:'result'},true),0);
+  for(const phase of ['choose','initiative','kalistel','defense','clover','potion','physical','heart','guard','replace','over']){
+    assert.equal(pace({...s,phase},false),0,phase);
+  }
 });
 test('cues use existing geometry, composited motion, modal/busy guards and Reduced Motion',()=>{
   assert(app.includes('data-arena-prompt="${prompt}"'));assert(app.includes('class="arena-action-cue" aria-hidden="true"'));

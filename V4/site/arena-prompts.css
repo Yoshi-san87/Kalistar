@@ -20,7 +20,9 @@
 .decision-seal--source { top:5%; }
 .decision-seal--source::before { background:color-mix(in srgb,currentColor 24%,#111b1b);box-shadow:0 0 10px currentColor; }
 .decision-seal--target,.decision-seal--held { bottom:5%; }
-.decision-seal--held { color:#a1a9a4;opacity:.75; }
+.decision-seal--held { color:#ffedbc; }
+.decision-seal--held::before { background:#182823;box-shadow:0 1px 4px #000; }
+.decision-seal--held .lucide { stroke-width:3; }
 .battlefield[data-support-choice]>.arena-tension { background:#020907;opacity:.62; }
 .battlefield[data-support-choice] :is(.slot:not([data-decision-source]):not([data-decision-target]):not(.effect-focused),.reserve-zone) { filter:brightness(.43) saturate(.78); }
 .battlefield[data-support-choice] .slot:is([data-decision-source],[data-decision-target]) { filter:none; }
@@ -29,6 +31,7 @@
   outline:2px solid var(--decision-color,#f2c891);outline-offset:1px;
 }
 .battlefield[data-support-choice] .slot[data-decision-target="held"]>.slot-card { outline:1px dashed #b4baa0;outline-offset:1px; }
+.battlefield[data-support-choice] [data-decision-target="held"]>.slot-card:disabled>img { filter:saturate(.4) brightness(.6); }
 .battlefield[data-support-choice] .slot[data-decision-target]>.slot-card::after {
   border:0;box-shadow:none;opacity:.85;
   background:linear-gradient(90deg,var(--decision-color) 11px,transparent 0) left top/100% 2px no-repeat,
@@ -37,8 +40,7 @@
 .battlefield[data-support-choice] .slot[data-decision-target]>.slot-card:is(:hover,:focus-visible),
 .guide-card[data-decision-target]:is(:hover,:focus-visible) { outline-color:#fff1c4;outline-offset:3px; }
 .battlefield[data-support-choice] .slot[data-decision-target="held"]>.slot-card::after { opacity:0; }
-body.arena-view:not(.lineup-opening):not(:has(dialog[open])) #app:not(.rolling) .slot-card[data-arena-prompt="support"]::after { animation:none; }
-body.arena-view:not(.lineup-opening):not(:has(dialog[open])) #app:not(.rolling) .slot-card .decision-seal--target,
+body.arena-view:not(.lineup-opening):not(:has(dialog[open])) #app:not(.rolling) .slot-card .decision-seal--target { animation:decision-reveal 2.1s ease-in-out infinite; }
 .guide-card .decision-seal--target { animation:decision-reveal .65s ease-out 2 alternate; }
 body.lineup-opening .slot-card .decision-seal,body:has(dialog[open]) .slot-card .decision-seal,
 #app.rolling .slot-card .decision-seal { visibility:hidden; }
@@ -60,7 +62,7 @@ body.lineup-opening .slot-card .decision-seal,body:has(dialog[open]) .slot-card 
 .arena-action-cue::before { content:'';position:absolute;left:50%;top:50%;width:220%;aspect-ratio:1;background:conic-gradient(transparent 0 20%,var(--action-color,#9cdbcb) 28%,#9af6ed 32%,#fffbe5 36%,transparent 40% 70%,#d6aa76 80%,#fffbe5 86%,transparent 90%);transform:translate(-50%,-50%); }
 .arena-action-cue::after { content:'';position:absolute;inset:0;border:3px solid var(--action-color,#9cdbcb);opacity:.3; }
 .arena-view .ritual-action::after { content:'';position:absolute;inset:-4px;z-index:-2;pointer-events:none;border:1px solid var(--action-color,#9cdbcb);border-radius:5px;box-shadow:0 0 12px color-mix(in srgb,var(--action-color,#9cdbcb) 45%,transparent);opacity:0; }
-body.arena-view:not(.lineup-opening):not(:has(dialog[open])) #app:not(.rolling) .slot-card[data-arena-prompt]::after { animation:arena-choice-breathe 3.4s ease-in-out infinite; }
+body.arena-view:not(.lineup-opening):not(:has(dialog[open])) #app:not(.rolling) .slot-card[data-arena-prompt]:not([data-arena-prompt=support])::after { animation:arena-choice-breathe 3.4s ease-in-out infinite; }
 body.arena-view:not(.lineup-opening):not(:has(dialog[open])) #app:not(.rolling) .ritual-action:not(:disabled):not(.is-casting) .arena-action-cue::before { animation:arena-action-orbit 2.1s linear infinite; }
 body.arena-view:not(.lineup-opening):not(:has(dialog[open])) #app:not(.rolling) .ritual-action:not(:disabled):not(.is-casting) .arena-action-cue::after { animation:arena-action-reflect 1.8s ease-in-out infinite; }
 body.arena-view:not(.lineup-opening):not(:has(dialog[open])) #app:not(.rolling) .ritual-action:not(:disabled):not(.is-casting) .action-sigil { animation:arena-sigil-beat 1.8s ease-in-out infinite; }
@@ -70,13 +72,26 @@ body.arena-view:not(.lineup-opening):not(:has(dialog[open])) #app:not(.rolling) 
 body.lineup-opening .arena-action-cue,body:has(dialog[open]) .arena-action-cue,
 body.lineup-opening .slot-card[data-arena-prompt]::after,body:has(dialog[open]) .slot-card[data-arena-prompt]::after,
 #app.rolling .arena-action-cue,#app.rolling .slot-card[data-arena-prompt]::after { visibility:hidden; }
+.arena-view .ritual-action[data-paced] .action-charge { height:3px;background:#b4f1dc;transform-origin:left;opacity:1; }
+.arena-view .duel-console .kalistel-control:enabled {
+  color:#ffdb91;background:#102524;border:1px solid #e3be79;border-radius:50%;
+  box-shadow:inset 0 0 0 2px #101d1f,inset 0 0 0 3px #b29262a8;
+  filter:none;animation:none;
+}
+.kalistel-control>.lucide { position:absolute;top:4px;left:5px;width:32px;height:31px;stroke-width:1.35;pointer-events:none; }
+.kalistel-control:disabled>.lucide { visibility:hidden; }
 @keyframes arena-choice-breathe { 0%,100%{opacity:.22;}50%{opacity:.75;} }
+@keyframes pace-drain { to { transform:scaleX(0); } }
 @keyframes arena-action-orbit { from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)} }
 @keyframes arena-action-reflect { 0%,100%{opacity:.12;}45%,55%{opacity:.55;} }
 @keyframes arena-sigil-beat { 0%,100%{scale:.92;opacity:.65}45%,55%{scale:1.06;opacity:1} }
 @keyframes arena-action-halo { 0%,100%{opacity:.06}45%,55%{opacity:.6} }
 @keyframes arena-action-nudge { from{transform:translateX(-2px);opacity:.45}to{transform:translateX(2px);opacity:1} }
 @keyframes decision-reveal { 0%{transform:translateX(-50%) scale(1);opacity:1}50%{transform:translateX(-50%) scale(1.13);opacity:.68}100%{transform:translateX(-50%) scale(1);opacity:1} }
+@media(prefers-reduced-motion:no-preference){
+  .kalistel-control:enabled>.lucide { animation:arena-sigil-beat 1.8s ease-in-out infinite; }
+  .arena-view .ritual-action[data-paced] .action-charge { animation:pace-drain var(--pace-duration) linear forwards; }
+}
 @media(prefers-reduced-motion:reduce) {
   .arena-view .slot-card[data-arena-prompt]::after,.arena-view .arena-action-cue::before,.arena-view .arena-action-cue::after,.arena-view .ritual-action .action-sigil,.arena-view .ritual-action .action-tail,.arena-view .ritual-action::after,.decision-seal { animation:none!important; }
   .arena-view .arena-action-cue::before { display:none; }

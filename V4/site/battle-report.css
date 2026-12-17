@@ -18,6 +18,7 @@
 #match-dialog .battle-line{fill:none;stroke:currentColor;stroke-width:2.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
 #match-dialog .battle-cursor{fill:none;stroke:var(--report-bronze);stroke-width:1;stroke-dasharray:3 5;vector-effect:non-scaling-stroke;opacity:.6}
 #match-dialog .battle-points{position:absolute;inset:0}
+#match-dialog .battle-point[data-comeback] span{outline:1px solid #ffda8c;outline-offset:4px;box-shadow:0 0 10px #e2b768b0}
 #match-dialog .battle-point{position:absolute;display:grid;place-items:center;min-width:44px;min-height:44px;width:44px;height:44px;max-width:none;transform:translate(-50%,-50%);padding:0;border:0;background:transparent;box-shadow:none;z-index:1}
 #match-dialog .battle-point span{display:block;width:9px;height:9px;border:2px solid currentColor;border-radius:50%;background:#101b17;transition:box-shadow .18s,transform .18s}
 #match-dialog .battle-point[aria-pressed=true]{z-index:2}

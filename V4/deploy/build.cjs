@@ -32,7 +32,7 @@ async function releaseVersion(files) {
   }
   return hash.digest('hex').slice(0, 12);
 }
-async function plan({mediaPolicy = true} = {}) {
+async function plan({mediaPolicy = true, includePrototypes = false} = {}) {
   await require('../site/rules-documents.cjs').validateSources();
   const references = await json('V4/atelier/data/references.json');
   const story = await json('V4/site/story-content.json');
@@ -90,9 +90,11 @@ async function plan({mediaPolicy = true} = {}) {
   for (const file of await json('V4/site/gaming-book/runtime-files.json')) {
     add('V4/site/gaming-book/' + file, 'jeu/gaming-book/' + file);
   }
-  // Astraball is a separate, explicitly allowlisted game, not another card view.
-  for (const file of await json('V4/astraball/runtime-files.json')) {
-    add('V4/astraball/' + file, 'jeu/astraball/' + file);
+  // Inventory the local prototype for media checks only. Player builds always use plan().
+  if (includePrototypes) {
+    for (const file of await json('V4/astraball/runtime-files.json')) {
+      add('V4/astraball/' + file, 'jeu/astraball/' + file);
+    }
   }
   if(process.env.CF_PAGES==='1'){
     add('V4/deploy/access-worker.mjs','_worker.js');
@@ -161,8 +163,6 @@ async function build() {
     if(file.target==='jeu/login.html')bytes=Buffer.from(versionStaticAssets(bytes.toString('utf8'),version));
     if(file.target.startsWith('jeu/gaming-book/')&&file.target.endsWith('.html'))bytes=Buffer.from(versionStaticAssets(bytes.toString('utf8'),version));
     if(file.target.startsWith('jeu/gaming-book/')&&file.target.endsWith('.mjs'))bytes=Buffer.from(versionModuleImports(bytes.toString('utf8'),version));
-    if(file.target==='jeu/astraball/index.html'||file.target==='jeu/astraball/library.html')bytes=Buffer.from(versionStaticAssets(bytes.toString('utf8'),version));
-    if(file.target.startsWith('jeu/astraball/')&&file.target.endsWith('.mjs'))bytes=Buffer.from(versionModuleImports(bytes.toString('utf8'),version));
     if(file.target==='journey-runtime.cjs')bytes=Buffer.from("'use strict';\nmodule.exports={Combat:require('./jeu/journey-combat.js'),Composition:require('./jeu/team-composition.js'),hash:"+JSON.stringify(journeyHash)+",snapshotHashes:"+JSON.stringify(compatibility?.snapshotHashes||[])+",legacy:"+(compatibility?"{hash:"+JSON.stringify(compatibility.legacyHash)+",data:require('./journey-legacy-4.6.85.json')}":'null')+"};\n");
     const target = inside(DIST, file.target);
     await fs.mkdir(path.dirname(target), {recursive: true});

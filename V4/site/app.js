@@ -53,6 +53,7 @@
   window.KALISTAR_ACTIVE_USER=accountId;
   const preferencePrefix=cloudPlayer?.prefix||(accountId===KalistarOwnership.PARIS?'kalistar.v4.':'kalistar.v4.'+accountId+'.');
   const storedPreferences=new Map();
+  let fastDuels=load('fastDuels',false)===true,arenaFrame=null,pacePending=false;
   function load(key,fallback){try{const fullKey=preferencePrefix+key,raw=localStorage.getItem(fullKey);if(raw===null)return fallback;const value=JSON.parse(raw);storedPreferences.set(fullKey,raw);return value;}catch{return fallback;}}
   function save(key,value){let raw;try{const fullKey=preferencePrefix+key;raw=JSON.stringify(value);if(storedPreferences.get(fullKey)!==raw){localStorage.setItem(fullKey,raw);storedPreferences.set(fullKey,raw);if(!cloudPlayer?.applying)cloudSync?.changed();}}catch{storageAvailable=false;}return raw;}
   if(cloudPlayer){
@@ -201,7 +202,7 @@
   const homeScreen=KalistarHome.create({data,image:cardImage,asset,initialCards:preparedHomeCards,equipment:KalistarWeapons.weapons,medallion:KalistarEquipmentFX.markup,
     getState:()=>({deckName:teamDraft.name,deckCount:teamDraft.cards.filter(Boolean).length,resume:!!game&&game.phase!=='over'}),
     onDetail:id=>showDetail(id),onNavigate:category=>{
-    if(['collection','arena','decks','story','map','guide'].includes(category)){setView(category);return;}
+    if(['collection','arena','decks','story','journeys','map','guide'].includes(category)){setView(category);return;}
     weaponsUI.selectCategory(category);setView('weapons');
   }});
   const overlayOpen=()=>!!document.querySelector('dialog[open]')||!!window.KalistarReservePreview?.isOpen();
@@ -340,6 +341,7 @@
       $('#detail-dialog .live-bonuses').outerHTML=bonusDetails(ui.detailContext)||'<div class="live-bonuses"><p class="muted">Cette carte n’est plus sur le plateau.</p></div>';
     }
     window.KalistarReservePreview?.mount({getGame:()=>ui.view==='arena'?game:null,data:matchData(game),engine:matchEngine(game),canPlace:canDeployReserve,onSelect:(side,uid)=>{if(['setup','replace'].includes(game?.phase)){ui.reserve=uid;render();}},onPlace:(side,uid,slot)=>act(()=>{placeReserve(side,uid,slot);ui.replacementSlot=null;}),onDetail:id=>showDetail(id,false,{source:'arena'})});
+    if(ui.view!=='arena'){arenaFrame=null;pacePending=false;}
     decorateArena();
     window.KalistarAmbience?.mount($('.battlefield'),{arena:matchArena(game),game,engine:matchEngine(game)});
     window.KalistarFocus?.mount(game?.phase==='over'?[]:document.querySelectorAll('.formation'));
@@ -729,7 +731,11 @@ function showDeck(){setView('decks');}
     }
     const trait=KalistarDuelDecisions.support[s.phase],duel=s.duel;
     if(!trait||!duel||s.mode==='ai'&&duel.side===1)return null;
-    return {source:duel.attacker,targets:s.players[duel.side].board.filter(Boolean).map(u=>u.uid),color:trait.color,art:'<img src="'+asset('effets',trait.asset)+'" alt="">'};
+    const allies=s.players[duel.side].board.filter(Boolean);
+    const ready=allies.filter(u=>!u[trait.key]);
+    // A full team still needs a legal recipient to resolve the support action.
+    return {source:duel.attacker,targets:allies.map(u=>u.uid),allHeld:!ready.length,
+      color:trait.color,art:'<img src="'+asset('effets',trait.asset)+'" alt="">'};
   }
   function board(side,support,gift){
     const E=matchEngine(game),data=E.data;
@@ -743,12 +749,12 @@ function showDeck(){setView('decks');}
       const equipmentBeneficiary=u&&KalistarUltimateUI.canTarget(game,gift,u.uid);
       const beneficiary=!!u&&!!support?.targets.includes(u.uid),source=!!u&&support?.source===u.uid;
       const grantKey=KalistarDuelDecisions.support[game.phase]?.key,grantName=grantKey?traitInfo[grantKey].name:'';
-      const charged=beneficiary&&!gift&&!!u[grantKey];
+      const charged=beneficiary&&!gift&&!!u[grantKey],blocked=charged&&!support.allHeld;
       const grantTitle=equipmentBeneficiary?`Attribuer ${gift.weapon.name} : ${KalistarWeaponCards.effectLabel(gift.weapon)} à ${c.name}`:beneficiary?`Attribuer ${grantName} à ${c.name}${u[grantKey]?' · déjà actif, sans charge supplémentaire':''}`:'';
       const saved=u&&game.duel?.reraised===u.uid?'reraise-saved':'';
-      const prompt=arenaCardPrompt(side,u,{beneficiary:!!beneficiary,compatible:!!selectedReserve&&canDeployReserve(side,selectedReserve.uid,slot)});
-      const cue=(source?KalistarDuelDecisions.seal('source',support.art):'')+(beneficiary?KalistarDuelDecisions.seal(charged?'held':'target',support.art):'');
-      return `<div class="slot ${side?'enemy':''} ${isA?'selected':''} ${isT?'target':''} ${isA||isT?'challenger':''} ${saved} ${beneficiary?'trait-eligible':''} ${selectedReserve&&canDeployReserve(side,selectedReserve.uid,slot)?'compatible':''}" ${source?'data-decision-source':''} ${beneficiary?`data-decision-target="${charged?'held':'ready'}"`:''} data-position="${slot+1}" data-key="${side}-${slot}" data-unit="${u?.uid||''}" data-element="${c?.element||''}" style="--element-color:#${elementInfo(c,data).color}"><div class="position-label">${KalistarPositions.markup(slot+1)}</div><button class="slot-card ${u?'':'empty'}" ${prompt?`data-arena-prompt="${prompt}"`:''} data-action="${equipmentBeneficiary?'equipment-recipient':'slot'}" ${equipmentBeneficiary?`data-uid="${u.uid}"`:''} data-side="${side}" data-slot="${slot}" ${support&&!beneficiary?'disabled':''} aria-pressed="${isA||isT}" ${beneficiary?`title="${esc(grantTitle)}"`:''} aria-label="${beneficiary?esc(grantTitle):`${side?'Adversaire':'Joueur'} P${slot+1}${c?' '+c.name:', emplacement libre'}`}">${c?`<img src="${duelImage(c)}" alt="${c.name}" width="797" height="1388" draggable="false">${u&&E.captainUnit(game,side)?.uid===u.uid?`<span class="arena-captain ${E.captainBonus(game,u,'attack')||E.captainBonus(game,u,'defense')?'is-commanding':''}" role="img" aria-label="Capitaine : ${esc(c.name)}" title="Capitaine"><img src="${KalistarSite.url('assets/ui/captain-crown-v1.webp')}" alt="" aria-hidden="true" draggable="false"></span>`:''}`:icon('plus')}${cue}</button>${(isA||isT)&&hasCrystal(c,data)?'<canvas class="element-aura" aria-hidden="true"></canvas>':''}${u?traitBadge(side,u):''}${c?`<button class="inspect" data-action="detail" data-id="${c.id}" data-side="${side}" data-uid="${u.uid}" aria-label="Inspecter ${c.name}" title="Inspecter ${c.name}">${icon('scan-eye')}</button>`:''}<div class="slot-buffs">${u?buffs(p,u,side):''}</div>${isA||isT?KalistarMatchMetrics.strip(performance.get(u.uid),stats):''}</div>`;
+      const prompt=arenaCardPrompt(side,u,{beneficiary:beneficiary&&!blocked,compatible:!!selectedReserve&&canDeployReserve(side,selectedReserve.uid,slot)});
+      const cue=(source?KalistarDuelDecisions.seal('source',support.art):'')+(beneficiary?KalistarDuelDecisions.seal(charged?'held':'target',charged?icon('check'):support.art):'');
+      return `<div class="slot ${side?'enemy':''} ${isA?'selected':''} ${isT?'target':''} ${isA||isT?'challenger':''} ${saved} ${beneficiary?'trait-eligible':''} ${selectedReserve&&canDeployReserve(side,selectedReserve.uid,slot)?'compatible':''}" ${source?'data-decision-source':''} ${beneficiary?`data-decision-target="${charged?'held':'ready'}"`:''} data-position="${slot+1}" data-key="${side}-${slot}" data-unit="${u?.uid||''}" data-element="${c?.element||''}" style="--element-color:#${elementInfo(c,data).color}"><div class="position-label">${KalistarPositions.markup(slot+1)}</div><button class="slot-card ${u?'':'empty'}" ${prompt?`data-arena-prompt="${prompt}"`:''} data-action="${equipmentBeneficiary?'equipment-recipient':'slot'}" ${equipmentBeneficiary?`data-uid="${u.uid}"`:''} data-side="${side}" data-slot="${slot}" ${support&&(!beneficiary||blocked)?'disabled':''} aria-pressed="${isA||isT}" ${beneficiary?`title="${esc(grantTitle)}"`:''} aria-label="${beneficiary?esc(grantTitle):`${side?'Adversaire':'Joueur'} P${slot+1}${c?' '+c.name:', emplacement libre'}`}">${c?`<img src="${duelImage(c)}" alt="${c.name}" width="797" height="1388" draggable="false">${u&&E.captainUnit(game,side)?.uid===u.uid?`<span class="arena-captain ${E.captainBonus(game,u,'attack')||E.captainBonus(game,u,'defense')?'is-commanding':''}" role="img" aria-label="Capitaine : ${esc(c.name)}" title="Capitaine"><img src="${KalistarSite.url('assets/ui/captain-crown-v1.webp')}" alt="" aria-hidden="true" draggable="false"></span>`:''}`:icon('plus')}${cue}</button>${(isA||isT)&&hasCrystal(c,data)?'<canvas class="element-aura" aria-hidden="true"></canvas>':''}${u?traitBadge(side,u):''}${c?`<button class="inspect" data-action="detail" data-id="${c.id}" data-side="${side}" data-uid="${u.uid}" aria-label="Inspecter ${c.name}" title="Inspecter ${c.name}">${icon('scan-eye')}</button>`:''}<div class="slot-buffs">${u?buffs(p,u,side):''}</div>${isA||isT?KalistarMatchMetrics.strip(performance.get(u.uid),stats):''}</div>`;
     }).join('')}</div>`;
   }
   function sideHeading(side){const p=game.players[side];return `<div class="side-heading"><div class="player-name ${side?'enemy':'ally'}">${side?(game.mode==='ai'?KalistarAI.name(game)+' · IA':'Joueur 2'):'Joueur 1'}${game.turn===side&&game.phase!=='setup'?' · ATK':''}</div><div class="resources"><span>${p.board.filter(Boolean).length}/5</span><button data-action="reserves" data-side="${side}">${icon('layers-3')}${p.reserve.length}</button><button data-action="grave" data-side="${side}">${icon('skull')}${p.dead.length}</button></div></div>`;}
@@ -764,7 +770,7 @@ function showDeck(){setView('decks');}
     const active=(game.phase==='attack'&&game.turn===side)||(game.phase==='defense'&&game.turn!==side);
     const charges=E.kalistelRemaining(game,side),available=game.phase==='kalistel'&&game.turn===side&&!(game.mode==='ai'&&side===1)&&!rolling&&!E.equipmentChoice(game);
     const hint=`Éclat de Kalistel · ${charges}/2 · Relancer l’attaque, nouveau résultat obligatoire`;
-    const shard=game.kalistel?`<button class="kalistel-control ${charges?'':'depleted'}" data-action="kalistel" data-side="${side}" ${available?'':'disabled'} title="${hint}" aria-label="${hint}"><span class="kalistel-art" aria-hidden="true"><img src="${asset('cristaux','RAINBOW')}" alt="" draggable="false"></span><span class="kalistel-charges" aria-hidden="true">${[0,1].map(i=>`<i class="${i<charges?'lit':''}"></i>`).join('')}</span></button>`:'';
+    const shard=game.kalistel?`<button class="kalistel-control ${charges?'':'depleted'}" data-action="kalistel" data-side="${side}" ${available?'':'disabled'} title="${hint}" aria-label="${hint}">${available?icon('rotate-cw'):''}<span class="kalistel-art" aria-hidden="true"><img src="${asset('cristaux','RAINBOW')}" alt="" draggable="false"></span><span class="kalistel-charges" aria-hidden="true">${[0,1].map(i=>`<i class="${i<charges?'lit':''}"></i>`).join('')}</span></button>`:'';
     return `<div class="duel-die player-${side} ${active?'active':''}" data-player="${side}"><div class="dice-owner">Joueur ${side+1}<span>${isAttack?'ATK':'DEF'}</span></div><b>${esc(name)}</b><div class="dice-well"><div class="dice-stage" ${stageData} data-player="${side}" data-value="${die||6}" role="img" aria-label="${weapon?esc(c.weapon):'Kalistel'} du joueur ${side+1}${die?' : '+die:' en attente'}"><div class="die-fallback"><img src="${weapon||crystal||'assets/navigation/kalistel-rainbow-v2.webp'}" alt="" draggable="false"></div></div>${shard}</div><small>${die?die+' · '+esc(dieLabel(isAttack?d.attackValue:d.defenseValue,isAttack)):'En attente'}</small></div>`;
   }
   function consoleParticipants(s){
@@ -907,7 +913,7 @@ function showDeck(){setView('decks');}
       label='ÉCLAT DE KALISTEL';title=s.duel.attackerName+' rassemble sa puissance';
       actions=auto?duelAction('accept-attack','check','Décision adverse…',{disabled:true}):command('accept-attack','accept',{disabled:rolling});
     }else if(trait){
-      label=trait.label;title=s.duel.attackerName;
+      label=trait.label;title=support?.allHeld?'Déjà actif':s.duel.attackerName;
     }else if(s.phase==='attack'||s.phase==='defense'){
       const atk=s.phase==='attack',actor=atk?s.turn:1-s.turn,second=!atk&&s.duel.autoDefense,auto=second||s.mode==='ai'&&actor===1,retry=(atk?s.duel.attackRolls:s.duel.defenseRolls).length>0;
       const name=atk?s.duel.attackerName:s.duel.targetName;label=second?'SECONDE CHANCE':atk?'ATTAQUE':'DÉFENSE';title=name+(second?' saisit sa chance':retry?' rassemble ses forces':atk?' prépare son assaut':' fait front');
@@ -919,7 +925,7 @@ function showDeck(){setView('decks');}
       label='FIN DE PARTIE';title=s.winner==='draw'?'Match nul':s.winner===0?'Victoire du joueur 1':s.mode==='ai'?KalistarAI.name(s)+' l’emporte':'Victoire du joueur 2';actions=duelAction('finale-show','trophy','Cérémonie');
     }else{
       const terminal=KalistarFinale.endsAfterResult(s,E);
-      label='DUEL RÉSOLU';title=s.duel.outcome;actions=command('next',terminal?'finish':'next',{disabled:rolling});
+      label='DUEL RÉSOLU';title=s.duel.traitRefreshed?'Déjà actif':s.duel.outcome;actions=command('next',terminal?'finish':'next',{disabled:rolling});
     }
     if(gift){
       if(gift.type==='ultimate'){
@@ -952,6 +958,13 @@ function showDeck(){setView('decks');}
   }
   function decorateArena(){
     const shell=$('.game-shell'),console=$('.duel-console');if(!shell||!console||!game)return;
+    // A reload or return to a saved match is not a newly played action.
+    const previous=arenaFrame;
+    arenaFrame={matchId:game.matchId,turn:game.round,phase:game.phase};
+    const fresh=previous&&previous.matchId===game.matchId&&previous.turn===game.round&&previous.phase!==game.phase;
+    if(!previous||previous.phase!==game.phase||previous.turn!==game.round||previous.matchId!==game.matchId){
+      pacePending=fresh&&fastDuels;
+    }
     console.insertAdjacentHTML('beforeend','<span class="console-turn-light" aria-hidden="true"></span>');
     console.insertAdjacentHTML('beforeend','<span class="console-inlay" aria-hidden="true"></span>');
     const arena=matchArena(game),styles={aero:['wind','#acdccc','#152322','bridge'],hydro:['waves','#82dce3','#112429','water'],electro:['zap','#f2d668','#20232c','circuit'],pyro:['flame','#ee9b72','#2b1c1e','forge'],cryo:['snowflake','#b8eaf0','#1b2830','ice'],luxo:['sun','#e8d590','#262521','sun'],minero:['mountain','#b5cbae','#232922','stone'],herbo:['leaf','#a6d88d','#1b2a23','leaves'],hemato:['droplets','#ee879a','#291d28','gates'],necro:['moon','#b2aedf','#211f2e','gates'],geo:['brick-wall','#cfb87f','#282620','stone'],rainbow:['gem','#e4c5e2','#242231','prism'],z13:['pickaxe','#7fded6','#162a2c','circuit'],'trone-fer':['crown','#ddc799','#24282a','gates'],astraball:['goal','#e5b184','#242924','street'],ruins:['landmark','#b7c7ae','#232723','stone']};
@@ -965,6 +978,15 @@ function showDeck(){setView('decks');}
     const opponent=KalistarAI.name(game);
     const toolbar=$('.arena-toolbar');toolbar.querySelector('.tools').insertAdjacentHTML('beforebegin',`<div class="match-scoreboard" role="group" aria-label="Score du match : Joueur 1 ${score[0]}, ${opponent} ${score[1]}"><div class="score-plate" data-score-side="0"><small>Joueur 1</small><strong data-kills="0">${score[0]}</strong></div><span class="score-seal" aria-hidden="true"><img src="assets/navigation/kalistel-rainbow-v2.webp" alt="" width="24" height="34"><small>10 KILLS</small></span><div class="score-plate" data-score-side="1"><small>${opponent}</small><strong data-kills="1">${score[1]}</strong></div></div>`);
     toolbar.querySelector('.tools').append(toolbar.querySelector('.board-navigation'));
+    if(fresh&&game.phase==='result'&&game.match?.events.at(-1)?.kill){
+      const point=KalistarBattleReport.model(game).kills.at(-1);
+      if(point?.turn===game.round&&point.comeback){
+        const panel=toolbar.querySelector('.match-scoreboard');
+        panel.dataset.comeback=point.side;
+        panel.querySelector('[data-score-side="'+point.side+'"]').classList.add('is-rallying');
+        panel.setAttribute('aria-label',panel.getAttribute('aria-label')+' · Retour à un point');
+      }
+    }
     const timeline=turnTimeline();shell.classList.toggle('has-turn-timeline',!!timeline);
     if(timeline)toolbar.insertAdjacentHTML('afterend',timeline);
     if(game.phase==='replace'){
@@ -1106,11 +1128,40 @@ function showDeck(){setView('decks');}
     }catch(e){toast(e.message);}
     finally{retainJourney(next);combatController?.abort();combatController=null;rolling=false;$('#app').classList.remove('rolling');render();if(keyboard&&ui.view==='arena')($('[data-action="next"]:enabled')||$('[data-arena-prompt="support"]'))?.focus({preventScroll:true});}
   }
+  function advanceDuel(){
+    if(game?.phase!=='result'||rolling||E.equipmentChoice(game))return;
+    pacePending=false;
+    return act(()=>{E.next(game);ui.attacker=ui.target=ui.reserve=ui.replacementSlot=null;});
+  }
+  function pauseActions(){
+    clearTimeout(aiTimer);
+    $('.ritual-action[data-paced]')?.removeAttribute('data-paced');
+  }
+  function actionsBlocked(){
+    return window.KALISTAR_INTRO_PENDING||cloudBlocked()||!game||ui.view!=='arena'||rolling||presentationOpening||pendingLineup||document.hidden||overlayOpen();
+  }
   function scheduleAI(){
-    clearTimeout(aiTimer);if(window.KALISTAR_INTRO_PENDING||cloudBlocked()||!game||ui.view!=='arena'||rolling||presentationOpening||pendingLineup||document.hidden||overlayOpen())return;
+    pauseActions();if(actionsBlocked())return;
     const p=game.phase,token=epoch;
     const second=p==='defense'&&game.duel.autoDefense;
     const gift=E.equipmentChoice(game);
+    if(fastDuels&&pacePending&&!gift){
+      const delay=KalistarDuelDecisions.pace(game,KalistarFinale.endsAfterResult(game,matchEngine(game)));
+      if(delay){
+        const action=$('.duel-actions .ritual-action:enabled');
+        if(!action)return;
+        action.style.setProperty('--pace-duration',delay+'ms');
+        action.dataset.paced='true';
+        aiTimer=setTimeout(()=>{
+          if(token!==epoch||actionsBlocked()||!fastDuels||!pacePending||game.phase!==p||E.equipmentChoice(game))return;
+          pacePending=false;
+          action.removeAttribute('data-paced');
+          if(p==='result')return advanceDuel();
+          return animatedRoll();
+        },delay);
+        return;
+      }
+    }
     const active=gift?KalistarUltimateUI.automatic(game,gift):second||game.mode==='ai'&&((p==='choose'&&game.turn===1)||(['kalistel','clover','potion','physical','heart','guard'].includes(p)&&game.turn===1)||(p==='attack'&&game.turn===1)||(p==='defense'&&game.turn===0)||(p==='replace'&&game.replacing===1));
     if(!active)return;
     // Card focus needs 520ms to settle; the crystal ignition then gets its own beat.
@@ -1200,7 +1251,7 @@ function showDeck(){setView('decks');}
     themeMusic.refresh();$('.nav-more')?.setAttribute('aria-expanded','true');
   }
   function learningNavigation(){
-    return navigationItem('journeys','Story')+menuItem('data-action="astraball"','Astraball','<img class="kalistar-nav-icon" src="astraball/assets/balls-v1/founders.webp" alt="" width="40" height="40">','Sport tactique · Exhibition')+navigationItem('guide','Guide')+navigationItem('library','Library · R\u00e8gles');
+    return navigationItem('journeys','Story')+navigationItem('guide','Guide')+navigationItem('library','Library · R\u00e8gles');
   }
   function journeyArenaContext(){
     if(!game?.journey)return null;
@@ -1211,7 +1262,8 @@ function showDeck(){setView('decks');}
   function showArenaMenu(){
     const journey=journeyArenaContext();
     const journeyLink=journey?menuGroup('Story',menuItem('data-action="journey-return"',journey.title,'<img class="kalistar-nav-icon" src="assets/navigation/kalistel-rainbow-v2.webp" alt="" width="128" height="128">',`${journey.progressLabel}${journey.preview} · ${journey.label}`)):'';
-    const combat=menuAction('duel-details','list-plus','Calculs et effets du duel')+menuAction('match-stats','trophy','Bilan du match')+
+    const pace=`<button class="kalistar-menu-item duel-pace" role="switch" aria-checked="${fastDuels}" data-action="duel-pace"><span class="kalistar-menu-symbol" aria-hidden="true">${icon('fast-forward')}</span><span class="kalistar-menu-label">Enchaînement rapide<small>Assaut et duel suivant</small></span><span class="pace-switch" aria-hidden="true"></span></button>`;
+    const combat=pace+menuAction('duel-details','list-plus','Calculs et effets du duel')+menuAction('match-stats','trophy','Bilan du match')+
       menuAction('journal','scroll-text','Journal du duel')+menuAction('reserves','layers-3',`Réserve adverse · ${game.players[1].reserve.length}`,'data-side="1"')+menuAction('grave','skull',`Cimetière adverse · ${game.players[1].dead.length}`,'data-side="1"');
     const items=[['fullscreen',document.fullscreenElement?'minimize':'maximize',document.fullscreenElement?'Quitter le plein écran':'Plein écran'],['arena-picker','map','Choisir l’arène'],['auto-formation','shuffle','Formation automatique'],['rules','book-open','Règles'],['save-game','download','Exporter la partie'],['load-game','upload','Importer une partie'],['new-game','rotate-ccw','Nouvelle partie']].filter(([action])=>action!=='auto-formation'||!game.composition);
     const actions=items.map(([action,symbol,label])=>menuAction(action,symbol,label,['arena-picker','auto-formation'].includes(action)&&game.phase!=='setup'?'disabled title="Disponible avant le combat"':'')).join('');
@@ -1239,10 +1291,15 @@ function showDeck(){setView('decks');}
     if(cloudBlocked()&&b.closest('.game-shell')&&!['detail','exit-arena','journal','match-stats','combat-reference','fullscreen','focus-left','focus-right','focus-duel','save-game','duel-details','archive'].includes(action)){cloudSyncUI?.open();return;}
     try{
       if(action==='close'){b.closest('dialog').close();return;}
+      if(action==='duel-pace'){
+        fastDuels=!fastDuels;pacePending=fastDuels;
+        b.setAttribute('aria-checked',String(fastDuels));
+        try{localStorage.setItem(preferencePrefix+'fastDuels',JSON.stringify(fastDuels));}catch{storageAvailable=false;}
+        pauseActions();return;
+      }
       if(b.closest('#mobile-dialog')&&action!=='duel-details')$('#mobile-dialog').close();
       if(action==='arena-menu')return showArenaMenu();
       if(action==='nav-more')return showNavigation();
-      if(action==='astraball'){window.location.assign('/jeu/astraball/');return;}
       if(action==='retry-lineup'){pendingLineup=game;render();return;}
       if(action==='skip-lineup'){
         pendingLineup=null;cancelLineup();
@@ -1358,8 +1415,10 @@ function showDeck(){setView('decks');}
       if(action==='roll'){
         const actor=game.phase==='attack'?game.turn:1-game.turn;
         if(game.mode==='ai'&&actor===1)return;
+        pacePending=false;
         return animatedRoll();
       }
+      if(action==='next')return advanceDuel();
       if(action==='lock'){
         if(game.mode==='ai'&&game.turn===1)return;
         return engageDuel();
@@ -1371,7 +1430,6 @@ function showDeck(){setView('decks');}
         else if(action==='auto-formation'){E.autoDeploy(game,0);E.autoDeploy(game,1);ui.reserve=null;}
         else if(action==='setup-side'){ui.setupSide=1-(ui.setupSide||0);ui.reserve=null;}
         else if(action==='start'){E.start(game);ui.reserve=null;}
-        else if(action==='next'){E.next(game);ui.attacker=ui.target=ui.reserve=ui.replacementSlot=null;}
         else if(action==='auto-replace')E.autoDeploy(game,game.replacing);
       });
       if(action==='slot'&&game.phase==='choose'&&innerWidth<=900)window.KalistarFocus?.reveal(Number(b.dataset.side));
